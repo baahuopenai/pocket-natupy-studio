@@ -15,6 +15,7 @@ import { chipless, missing } from './photo/able';
 import { possible } from './photo/pen';
 import { own } from './photo/files';
 import { PhotoLive } from './photo/live';
+import type { ContactReaction, HandLandmarkSet } from './photo/stand';
 import { PhotoAvatar, type Step } from './photo/photo';
 import {
   CONDITIONS as NATUPY_CONDITIONS,
@@ -46,6 +47,8 @@ export {
   type NatuPyCoeff,
   type NatuPyConfig,
   type NatuPyTelemetry,
+  type ContactReaction,
+  type HandLandmarkSet,
 };
 
 export type Character = keyof typeof PEOPLE;
@@ -151,6 +154,8 @@ export class Avatar {
   private gone = false;
   private asleep = false;
   private natupyCfg?: { coeff: NatuPyCoeff; cfg: NatuPyConfig };
+  private contactState: ContactReaction | null = null;
+  private handLandmarks: HandLandmarkSet | null = null;
   onNatuPy?: (t: NatuPyTelemetry) => void;
   voice = 'af_heart';
   /** True while it speaks. */
@@ -199,6 +204,16 @@ export class Avatar {
   tuneNatuPy(opts: { softness?: number; damping?: number; gain?: number; speechGain?: number; motion?: string; bodyGain?: number; offsetX?: number; offsetY?: number; rigScale?: number; spreadX?: number }) {
     if (this.natupyCfg) Object.assign(this.natupyCfg.cfg, opts);
     this.live?.tuneNatuPy(opts);
+  }
+  /** Couple live continuum-grasp soft-contact reaction (head tilt/nod, torso sway, arm IK, chest impulse) into Stand & NatuPy. */
+  setContact(contact: ContactReaction | null) {
+    this.contactState = contact;
+    this.live?.setContact(contact);
+  }
+  /** Provide MediaPipe 21-point hand landmarks so Stand curls/flexes the character's real photographed fingers. */
+  setHandLandmarks(hands: HandLandmarkSet | null) {
+    this.handLandmarks = hands;
+    this.live?.setHandLandmarks(hands);
   }
 
   /** Somebody else, or another voice. What is already loaded stays. */
@@ -305,6 +320,12 @@ export class Avatar {
       await this.setNatuPy(this.options.natupy).catch(console.warn);
     } else if (this.natupyCfg) {
       live.setNatuPy(this.natupyCfg.coeff, this.natupyCfg.cfg);
+    }
+    if (this.contactState) {
+      live.setContact(this.contactState);
+    }
+    if (this.handLandmarks) {
+      live.setHandLandmarks(this.handLandmarks);
     }
     clearInterval(this.watch);
     this.watch = window.setInterval(() => {

@@ -56,3 +56,4 @@ Then open `http://127.0.0.1:8765/`. On first use, Pocket Avatar downloads and ca
 
 - **NatuPy** (MIT License) by るー (`@ru__ru__ru__ru`) — https://github.com/mino-minomushi/NatuPy
 - **Pocket Avatar** (Apache 2.0 / CC BY 4.0) by Steve Darlow — https://github.com/kerpopule/pocket-avatar
+- **continuum-grasp** (MIT License) by NWYLZW — https://github.com/NWYLZW/continuum-grasp

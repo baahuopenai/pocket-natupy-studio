@@ -1,0 +1,37 @@
+{
+  "name": "continuum-grasp",
+  "version": "0.1.0",
+  "description": "Engine-agnostic, zero-dependency real-time persistent grasp and soft-contact solver for continuous spatial transitions.",
+  "type": "module",
+  "main": "./src/index.js",
+  "exports": {
+    ".": "./src/index.js",
+    "./math": "./src/math.js",
+    "./contact-target": "./src/contact-target.js",
+    "./grasp-fsm": "./src/grasp-fsm.js",
+    "./anatomical-hand": "./src/anatomical-hand.js",
+    "./dome-contact": "./src/dome-contact.js",
+    "./bilateral-hold": "./src/bilateral-hold.js"
+  },
+  "scripts": {
+    "bench": "node bench/benchmark.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/NWYLZW/continuum-grasp.git"
+  },
+  "homepage": "https://nwylzw.github.io/continuum-grasp/",
+  "keywords": [
+    "character-animation",
+    "inverse-kinematics",
+    "grasping",
+    "soft-contact",
+    "hand-rig",
+    "procedural-animation",
+    "biomechanics"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

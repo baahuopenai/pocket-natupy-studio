@@ -7,6 +7,7 @@ import type { PhotoAvatar } from './photo';
 import type { Do, Done } from './nets.worker';
 import { Mouth } from './mouth';
 import type { NatuPyCoeff, NatuPyConfig, NatuPyTelemetry } from './natupy';
+import type { ContactReaction, HandLandmarkSet } from './stand';
 import type { Plan } from './think';
 
 const PIC = 40,
@@ -206,6 +207,12 @@ export class PhotoLive {
   }
   setSpeech(level: number) {
     this.send({ speech: Math.max(0, Math.min(1, level)) });
+  }
+  setContact(contact: ContactReaction | null) {
+    this.send({ contact });
+  }
+  setHandLandmarks(hands: HandLandmarkSet | null) {
+    this.send({ hands });
   }
   /** How long a picture takes here, for looking into it. */
   gauge() {

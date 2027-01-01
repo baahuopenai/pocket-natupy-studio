@@ -112,6 +112,7 @@
   }
   #photoBgBlur { object-fit: cover; filter: blur(22px) brightness(0.86); transform: scale(1.08); }
   #photoBgImg { object-fit: contain; object-position: center; }
+  #cgGlCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 2; }
   #aiOverlayCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
   #aiOverlayCanvas.adjusting { pointer-events: auto; cursor: move; }
   .sub-card {
@@ -312,6 +313,7 @@
             </div>
           </div>
           <div id="paHost"></div>
+          <canvas id="cgGlCanvas"></canvas>
           <canvas id="aiOverlayCanvas"></canvas>
         </div>
 
@@ -569,9 +571,143 @@
       </details>
     </div>
 
-    <!-- 4. Live Overlays & Export -->
+    <!-- 4. Soft-Contact & Grasp IK (continuum-grasp) -->
     <div class="section">
-      <h2>4. Live Overlays &amp; Export</h2>
+      <h2>4. Soft-Contact &amp; Grasp IK <span class="mono" id="cgStateBadge" style="font-size:10px; color:#86efac;">OFF</span></h2>
+      <div class="grid-2">
+        <label class="field">
+          Interaction Mode
+          <select id="cgModeSel">
+            <option value="off">Off</option>
+            <option value="dome">Dome Contact (Head Pat)</option>
+            <option value="cylinder">Mic / Rail Grasp (FSM)</option>
+            <option value="tube">Compliant Elastic Tube</option>
+            <option value="bilateral">Bilateral Hand-Hold</option>
+          </select>
+        </label>
+        <label class="field">
+          Hand Side
+          <select id="cgSideSel">
+            <option value="R" selected>Right (R)</option>
+            <option value="L">Left (L)</option>
+          </select>
+        </label>
+      </div>
+      <div id="cgSubControls" style="display:none; flex-direction:column; gap:8px;">
+        <div class="grid-2">
+          <label class="field" id="cgDomeWrap">
+            Dome Pattern
+            <select id="cgDomePatSel">
+              <option value="pat" selected>Pat</option>
+              <option value="circle">Circle</option>
+              <option value="figure8">Figure-8</option>
+              <option value="glide">Glide</option>
+              <option value="cup_squeeze">Cup / Squeeze</option>
+            </select>
+          </label>
+          <label class="field" id="cgBilatWrap" style="display:none;">
+            Hold Style
+            <select id="cgBilatModeSel">
+              <option value="finger_interlock" selected>Finger Interlock</option>
+              <option value="palm_hold">Palm Hold</option>
+            </select>
+          </label>
+          <label class="field">
+            Skin Barrier
+            <select id="cgBarrierSel">
+              <option value="quadratic" selected>Quadratic (soft)</option>
+              <option value="hard_clip">Hard Clip (ablation)</option>
+            </select>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            Guide Visual
+            <select id="cgRenderStyleSel">
+              <option value="avatar" selected>Avatar's Own Hands (Real)</option>
+              <option value="wire">Avatar + IK Motion Guide</option>
+              <option value="solid">3D Reference Hand</option>
+              <option value="both">3D Hand + IK Guide</option>
+            </select>
+          </label>
+          <label class="field">
+            <div class="field-head">Arm Drive Strength <span class="val" id="cgDriveVal">0.85</span></div>
+            <input id="cgDriveStrength" type="range" min="0.0" max="1.0" step="0.05" value="0.85" />
+          </label>
+        </div>
+        <div id="cgRefWrap" style="display:none; flex-direction:column; gap:8px;">
+          <div class="grid-2">
+            <label class="field">
+              Shader Style
+              <select id="cgShaderSel">
+                <option value="realistic" selected>Photoreal SSS</option>
+                <option value="anime">Anime Cel</option>
+              </select>
+            </label>
+            <label class="field">
+              Skin Tone
+              <select id="cgToneSel">
+                <option value="fair">Fair Porcelain</option>
+                <option value="light_warm">Warm Light</option>
+                <option value="natural" selected>Natural Medium</option>
+                <option value="golden_tan">Golden / Olive</option>
+                <option value="rich_deep">Rich Deep</option>
+                <option value="photo_match">Match Avatar Photo</option>
+              </select>
+            </label>
+          </div>
+          <label class="chk">
+            <input type="checkbox" id="cgFeatherArm" checked />
+            <span>Smooth upper-arm shoulder fade (no hard cap)</span>
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <div class="field-head">Closure / Pressure <span class="val" id="cgClosureVal">0.85</span></div>
+            <input id="cgClosure" type="range" min="0.1" max="1.0" step="0.05" value="0.85" />
+          </label>
+          <label class="field">
+            <div class="field-head">Slide / Phase <span class="val" id="cgSlideVal">0.50</span></div>
+            <input id="cgSlide" type="range" min="0.0" max="1.0" step="0.02" value="0.50" />
+          </label>
+        </div>
+        <div class="pill-row" style="justify-content:space-between; align-items:center; background:#0b1424; border:1px solid #22385e; border-radius:7px; padding:6px 8px;">
+          <span id="cgHandStatus" style="font-size:11px; color:#c8d8f2;">Pose Lite (5.5 MB) + Hands (7.5 MB) local</span>
+          <button type="button" id="cgDetectHandsBtn" style="padding:3px 9px; font-size:10.5px;">Detect Hands</button>
+        </div>
+        <div class="checks">
+          <label class="chk">
+            <input type="checkbox" id="cgCoupleAvatar" checked />
+            <span>Drive avatar's own arms, hands &amp; NatuPy physics</span>
+          </label>
+          <label class="chk">
+            <input type="checkbox" id="cgAutoAnim" checked />
+            <span>Auto-animate smooth trajectory (60 Hz)</span>
+          </label>
+        </div>
+        <div id="cgPhotoMatchRow" style="display:none; align-items:center; justify-content:space-between; gap:8px; background:#0b1424; border:1px solid #22385e; border-radius:7px; padding:6px 8px; font-size:11px;">
+          <div style="display:flex; align-items:center; gap:7px; min-width:0;">
+            <span id="cgSwatch" style="width:14px; height:14px; border-radius:4px; border:1px solid rgba(255,255,255,0.35); flex:0 0 auto; background:#c48f70;"></span>
+            <span id="cgPhotoMatchText" style="color:#c8d8f2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Matched to uploaded photo</span>
+          </div>
+          <button type="button" id="cgRematchBtn" style="padding:3px 8px; font-size:10.5px;">Re-Match</button>
+        </div>
+        <div class="grid-2" style="background:#0c1629; border:1px solid #22385e; border-radius:7px; padding:7px 9px; font-size:11px;">
+          <div><span style="color:#8ea3c7;" id="cgM1Label">Palm Clr:</span> <strong id="cgM1Val" style="color:#e6eefc;">—</strong></div>
+          <div><span style="color:#8ea3c7;" id="cgM2Label">Max Clip:</span> <strong id="cgM2Val" style="color:#e6eefc;">—</strong></div>
+          <div><span style="color:#8ea3c7;">Active Side:</span> <strong id="cgSideVal" style="color:#38bdf8;">R</strong></div>
+          <div><span style="color:#8ea3c7;">Solve / Tris:</span> <strong id="cgMsVal" style="color:#86efac;">0.00 ms</strong></div>
+        </div>
+      </div>
+      <div class="pill-row" style="justify-content:space-between; align-items:center;">
+        <span style="font-size:11px; color:#8ea3c7;">Pure ES-module IK + soft-contact</span>
+        <a href="/continuum-grasp/" target="_blank" rel="noopener" style="font-size:11.5px; color:#38bdf8; text-decoration:none; font-weight:600;">Open 3D Hand Sandbox ↗</a>
+      </div>
+    </div>
+
+    <!-- 5. Live Overlays & Export -->
+    <div class="section">
+      <h2>5. Live Overlays &amp; Export</h2>
       <div class="checks">
         <label class="chk"><input type="checkbox" id="chkSkeleton" /> Show 33-joint skeleton</label>
         <label class="chk"><input type="checkbox" id="chkHeatmap" checked /> Contour heatmap</label>
@@ -594,7 +730,7 @@
 
 <footer>
   <div>
-    <strong>NatuPy</strong> (MIT) by るー (<a href="https://x.com/ru__ru__ru__ru" target="_blank" rel="noopener">@ru__ru__ru__ru</a>) — FEM-based 19-point secondary motion physics for adult 3D avatars.
+    <strong>NatuPy</strong> (MIT) by るー (<a href="https://x.com/ru__ru__ru__ru" target="_blank" rel="noopener">@ru__ru__ru__ru</a>) · <strong>continuum-grasp</strong> (MIT) by <a href="https://github.com/NWYLZW/continuum-grasp" target="_blank" rel="noopener">NWYLZW</a>.
   </div>
   <div>
     Talking avatar by <a href="https://darlow.me" target="_blank" rel="noopener">Steve Darlow</a>, <a href="https://github.com/kerpopule/pocket-avatar" target="_blank" rel="noopener">Pocket Avatar</a> (Apache 2.0 / CC BY 4.0).
@@ -639,6 +775,10 @@ const AI_MOTIONS = new Set(["idle_stand", "talking", "walk_sway", "run_unseen", 
     dragMode: null,
     dragStart: null,
     simDebounce: null,
+    cgCtrl: null,
+    cgLastOut: null,
+    cgLastTs: performance.now(),
+    cgRaf: 0,
   };
 
   function savePrefs() {
@@ -853,7 +993,52 @@ const AI_MOTIONS = new Set(["idle_stand", "talking", "walk_sway", "run_unseen", 
     }
     const ctx = ov.getContext("2d");
     ctx.clearRect(0, 0, ov.width, ov.height);
-    if (!state.paAvatar || state.cleanView) return;
+    if (state.cleanView) {
+      state.cgGl?.clear();
+      return;
+    }
+
+    // ContinuumGrasp kinematics guide (defaults to pure Avatar's Own Hands — zero fake pasted CGI!)
+    const cgMode = $("cgModeSel")?.value || "off";
+    const cgStyle = $("cgRenderStyleSel")?.value || "avatar";
+    const showSolid = cgMode !== "off" && (cgStyle === "both" || cgStyle === "solid") && state.cgGl?.available;
+    const showWire = cgMode !== "off" && (cgStyle === "both" || cgStyle === "wire");
+    if (cgMode !== "off" && state.cgCtrl && state.cgLastOut) {
+      const sr0 = $("paHost").shadowRoot;
+      const tgt0 = sr0 ? sr0.querySelector("canvas") : null;
+      const lj0 = state.paLastOverlay?.joints;
+      let anchor;
+      if (state.paAvatar && tgt0 && lj0 && lj0[11] && lj0[12]) {
+        const r0 = tgt0.getBoundingClientRect();
+        const ox0 = r0.left - stageRect.left, oy0 = r0.top - stageRect.top;
+        const sLx = ox0 + lj0[11][0] * r0.width, sLy = oy0 + lj0[11][1] * r0.height;
+        const sRx = ox0 + lj0[12][0] * r0.width, sRy = oy0 + lj0[12][1] * r0.height;
+        const swPx = Math.max(40, Math.hypot(sLx - sRx, sLy - sRy));
+        anchor = { cx: (sLx + sRx) * 0.5, cy: (sLy + sRy) * 0.5, pxPerM: swPx / 0.29 };
+      } else {
+        anchor = { cx: stageRect.width * 0.5, cy: stageRect.height * 0.56, pxPerM: Math.min(stageRect.width, stageRect.height) * 0.92 };
+      }
+      if (showSolid) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const toneSel = $("cgToneSel")?.value || "natural";
+        state.cgGl.render(state.cgLastOut, anchor, stageRect.width, stageRect.height, dpr, {
+          shader: $("cgShaderSel")?.value || "realistic",
+          toneKey: toneSel,
+          customTone: toneSel === "photo_match" ? state.cgCustomTone : null,
+          lighting: toneSel === "photo_match" ? state.cgMatchedLighting : null,
+          featherArm: $("cgFeatherArm")?.checked !== false,
+        });
+      } else {
+        state.cgGl?.clear();
+      }
+      if (showWire) {
+        state.cgCtrl.drawOverlay(ctx, state.cgLastOut, anchor, ov.width, ov.height);
+      }
+    } else {
+      state.cgGl?.clear();
+    }
+
+    if (!state.paAvatar) return;
     const o = state.paLastOverlay;
     const sr = $("paHost").shadowRoot;
     const target = sr ? sr.querySelector("canvas") : null;
@@ -1153,6 +1338,77 @@ const AI_MOTIONS = new Set(["idle_stand", "talking", "walk_sway", "run_unseen", 
     drawAiOverlay();
   }
 
+  // Lightweight local MediaPipe HandLandmarker (7.46 MB FP16, 21 keypoints/hand, served from /models/)
+  let _mpHands = null;
+  async function ensureHandLandmarker() {
+    if (_mpHands) return _mpHands;
+    const mp = await import("/mediapipe/vision_bundle.mjs");
+    if (!_mpVision) _mpVision = await mp.FilesetResolver.forVisionTasks("/mediapipe/wasm");
+    for (const delegate of ["GPU", "CPU"]) {
+      try {
+        _mpHands = await mp.HandLandmarker.createFromOptions(_mpVision, {
+          baseOptions: { modelAssetPath: "/models/hand_landmarker.task", delegate },
+          runningMode: "IMAGE", numHands: 2,
+          minHandDetectionConfidence: 0.35, minHandPresenceConfidence: 0.35,
+        });
+        return _mpHands;
+      } catch (e) { console.warn(`HandLandmarker ${delegate} failed:`, e); }
+    }
+    throw new Error("Could not initialize local HandLandmarker.");
+  }
+
+  async function detectAvatarHands(silent = false) {
+    const sr = $("paHost").shadowRoot;
+    const target = sr ? sr.querySelector("canvas") : null;
+    const imgFallback = (state.cgSourceImg && state.cgSourceImg.naturalWidth > 0) ? state.cgSourceImg : null;
+    const src = (target && target.width > 0) ? target : imgFallback;
+    if (!src) {
+      if (!silent) toast("Load a character or upload a photo first to detect hands.", true);
+      return null;
+    }
+    $("cgDetectHandsBtn").disabled = true;
+    $("cgHandStatus").textContent = "Detecting 21-pt hands...";
+    try {
+      const hl = await ensureHandLandmarker();
+      const tmp = document.createElement("canvas");
+      const sw = src.videoWidth || src.naturalWidth || src.width;
+      const sh = src.videoHeight || src.naturalHeight || src.height;
+      const k = Math.min(1, 768 / Math.max(sw, sh));
+      tmp.width = Math.max(64, Math.round(sw * k));
+      tmp.height = Math.max(64, Math.round(sh * k));
+      const tg = tmp.getContext("2d");
+      tg.fillStyle = "#111827";
+      tg.fillRect(0, 0, tmp.width, tmp.height);
+      tg.drawImage(src, 0, 0, tmp.width, tmp.height);
+      const res = hl.detect(tmp);
+      const out = {};
+      let count = 0;
+      if (res?.landmarks?.length) {
+        for (let i = 0; i < res.landmarks.length; i++) {
+          const pts = res.landmarks[i].map((p) => [p.x, p.y]);
+          // Map image-space handedness to subject side (avatar faces camera: viewer right = subject Left 'L')
+          const wristX = pts[0][0];
+          const sideKey = wristX >= 0.5 ? "L" : "R";
+          out[sideKey] = pts;
+          count++;
+        }
+      }
+      state.cgDetectedHands = count > 0 ? out : null;
+      state.paAvatar?.setHandLandmarks?.(state.cgDetectedHands);
+      $("cgHandStatus").textContent = count > 0
+        ? `Hands tracked: ${count} (${count * 21} pts · ready)`
+        : "Pose Lite arm IK active (no close hands)";
+      if (!silent) toast(count > 0 ? `Detected ${count} hand(s) (${count * 21} MediaPipe landmarks)` : "No hands clearly visible — using Pose Lite arm IK.");
+      return state.cgDetectedHands;
+    } catch (err) {
+      $("cgHandStatus").textContent = `Hand detect error`;
+      if (!silent) toast(err.message, true);
+      return null;
+    } finally {
+      $("cgDetectHandsBtn").disabled = false;
+    }
+  }
+
   // Lightweight local MediaPipe PoseLandmarker Lite (5.5 MB, served from /models/)
   let _mpVision = null, _mpPose = null, _mpPoseDelegate = null;
   async function ensurePoseLandmarker() {
@@ -1302,6 +1558,9 @@ const AI_MOTIONS = new Set(["idle_stand", "talking", "walk_sway", "run_unseen", 
           state.sourcePhotoUrl = reader.result;
           applyGround("photo");
           buildInpaintedBgForPhoto(reader.result);
+          const _tmpImg = new Image();
+          _tmpImg.onload = () => { state.cgSourceImg = _tmpImg; autoMatchFromCurrentPhoto(true); };
+          _tmpImg.src = reader.result;
         };
         reader.readAsDataURL(photoFile);
       } else {
@@ -1353,10 +1612,15 @@ const AI_MOTIONS = new Set(["idle_stand", "talking", "walk_sway", "run_unseen", 
             $("paTelemSrc").textContent = "No body mesh";
             toast("No body physics telemetry received — make sure Framing is Half or Full body and Reload.", true);
           } else if (state.paAvatar) {
-            autoAlignWithLitePose(true);
+            autoAlignWithLitePose(true).finally(() => {
+              autoMatchFromCurrentPhoto(true);
+              detectAvatarHands(true);
+            });
           }
         }, 1200);
       }
+      autoMatchFromCurrentPhoto(true);
+      if (state.cgDetectedHands) state.paAvatar?.setHandLandmarks?.(state.cgDetectedHands);
     } catch (err) {
       $("paProgWrap").style.display = "none";
       $("paStatus").textContent = `Error: ${err.message}`;
@@ -1681,6 +1945,159 @@ const AI_MOTIONS = new Set(["idle_stand", "talking", "walk_sway", "run_unseen", 
   });
   $("expCsvLBtn").addEventListener("click", () => exportCsv("L", $("expCsvLBtn")));
   $("expCsvRBtn").addEventListener("click", () => exportCsv("R", $("expCsvRBtn")));
+
+  // ---- ContinuumGrasp Soft-Contact & Grasp IK Loop ----
+  let _cgModPromise = null;
+  let _cgLastContactPush = 0;
+  async function ensureContinuumController() {
+    if (state.cgCtrl) return state.cgCtrl;
+    if (!_cgModPromise) {
+      _cgModPromise = import("/continuum_bridge.js").then(async ({ ContinuumController, ContinuumGLOverlay }) => {
+        state.cgCtrl = new ContinuumController();
+        try {
+          state.cgGl = await ContinuumGLOverlay.create($("cgGlCanvas"));
+        } catch (glErr) {
+          console.warn("ContinuumGrasp WebGL overlay unavailable, using 2D Wireframe IK:", glErr);
+          state.cgGl = null;
+        }
+        return state.cgCtrl;
+      }).catch((err) => { _cgModPromise = null; throw err; });
+    }
+    return _cgModPromise;
+  }
+
+  function syncCgRefVisibility() {
+    const style = $("cgRenderStyleSel").value;
+    $("cgRefWrap").style.display = (style === "solid" || style === "both") ? "flex" : "none";
+  }
+
+  function updateCgUI() {
+    const mode = $("cgModeSel").value;
+    $("cgSubControls").style.display = mode === "off" ? "none" : "flex";
+    $("cgDomeWrap").style.display = mode === "dome" ? "flex" : "none";
+    $("cgBilatWrap").style.display = mode === "bilateral" ? "flex" : "none";
+    syncCgRefVisibility();
+    if (mode === "off") {
+      $("cgStateBadge").textContent = "OFF";
+      state.cgLastOut = null;
+      state.cgGl?.clear();
+      state.paAvatar?.setContact?.(null);
+      drawAiOverlay();
+    } else {
+      if (state.paAvatar && !state.cgDetectedHands) detectAvatarHands(true);
+      ensureContinuumController().then(() => startCgLoop()).catch((e) => toast(`ContinuumGrasp load failed: ${e.message}`, true));
+    }
+  }
+
+  function startCgLoop() {
+    if (state.cgRaf) return;
+    state.cgLastTs = performance.now();
+    const stepLoop = (now) => {
+      const mode = $("cgModeSel").value;
+      if (mode === "off" || !state.cgCtrl) { state.cgRaf = 0; return; }
+      const dt = Math.min(0.05, Math.max(0.004, (now - state.cgLastTs) / 1000));
+      state.cgLastTs = now;
+      let tilt = 0;
+      const lj = state.paLastOverlay?.joints;
+      if (lj && lj[11] && lj[12]) tilt = Math.atan2(lj[11][1] - lj[12][1], lj[11][0] - lj[12][0]);
+      state.cgLastOut = state.cgCtrl.step(dt, {
+        mode,
+        side: $("cgSideSel").value,
+        closure: parseFloat($("cgClosure").value),
+        slideU: parseFloat($("cgSlide").value),
+        autoAnim: $("cgAutoAnim").checked,
+        domePattern: $("cgDomePatSel").value,
+        bilatMode: $("cgBilatModeSel").value,
+        barrierMode: $("cgBarrierSel").value,
+        liveTiltRad: tilt,
+        driveStrength: parseFloat($("cgDriveStrength").value),
+      });
+      // Push live soft-contact reaction (head lean/nod, torso sway, arm IK, NatuPy impulse) to avatar worker (~30 Hz)
+      if (state.paAvatar?.setContact && $("cgCoupleAvatar").checked && now - _cgLastContactPush >= 30) {
+        _cgLastContactPush = now;
+        state.paAvatar.setContact(state.cgLastOut.contact);
+      }
+      drawAiOverlay();
+      const m = state.cgLastOut.metrics;
+      const tris = state.cgGl?.lastTris || 0;
+      $("cgStateBadge").textContent = m.stateLabel;
+      $("cgM1Label").textContent = `${m.primaryLabel}:`;
+      $("cgM1Val").textContent = m.primaryVal;
+      $("cgM2Label").textContent = `${m.secondaryLabel}:`;
+      $("cgM2Val").textContent = m.secondaryVal;
+      $("cgSideVal").textContent = m.activeSide;
+      $("cgMsVal").textContent = tris > 0 ? `${m.solveMs.toFixed(2)} ms · ${tris.toLocaleString()} △` : `${m.solveMs.toFixed(2)} ms`;
+      state.cgRaf = requestAnimationFrame(stepLoop);
+    };
+    state.cgRaf = requestAnimationFrame(stepLoop);
+  }
+
+  async function sampleAvatarSkinTone(silent = false) {
+    const imgEl = $("photoBgImg");
+    const sr = $("paHost").shadowRoot;
+    const srcCanvas = sr ? sr.querySelector("canvas") : null;
+    const src = (srcCanvas && srcCanvas.width > 0)
+      ? srcCanvas
+      : (state.cgSourceImg && state.cgSourceImg.naturalWidth > 0)
+        ? state.cgSourceImg
+        : (imgEl && imgEl.complete && imgEl.naturalWidth > 0 ? imgEl : null);
+    if (!src) {
+      if (!silent) toast("Load a character or upload a photo first to auto-match skin & lighting.", true);
+      return null;
+    }
+    try {
+      const { analyzePhotoLightingAndTone } = await import("/continuum_bridge.js");
+      const res = analyzePhotoLightingAndTone(src, state.paLastOverlay?.joints || null);
+      if (!res) {
+        if (!silent) toast("No clear skin tone found in image; using Natural Medium.", true);
+        return null;
+      }
+      return res;
+    } catch {
+      return null;
+    }
+  }
+
+  async function autoMatchFromCurrentPhoto(silent = true) {
+    const res = await sampleAvatarSkinTone(silent);
+    if (!res) return false;
+    state.cgCustomTone = res.tone;
+    state.cgMatchedLighting = res.lighting;
+    $("cgToneSel").value = "photo_match";
+    $("cgPhotoMatchRow").style.display = "flex";
+    $("cgSwatch").style.background = res.tone.hex || "#c48f70";
+    $("cgPhotoMatchText").textContent = `${res.tone.hex} · ${res.summary}`;
+    drawAiOverlay();
+    if (!silent) toast(`Matched photo skin (${res.tone.hex}) & ${res.summary}`);
+    return true;
+  }
+
+  $("cgModeSel").addEventListener("change", () => { state.cgCtrl?.reset(); updateCgUI(); });
+  $("cgRenderStyleSel").addEventListener("change", () => { syncCgRefVisibility(); drawAiOverlay(); });
+  $("cgDriveStrength").addEventListener("input", () => { $("cgDriveVal").textContent = parseFloat($("cgDriveStrength").value).toFixed(2); });
+  $("cgDetectHandsBtn").addEventListener("click", () => detectAvatarHands(false));
+  $("cgShaderSel").addEventListener("change", () => drawAiOverlay());
+  $("cgFeatherArm").addEventListener("change", () => drawAiOverlay());
+  $("cgRematchBtn").addEventListener("click", () => autoMatchFromCurrentPhoto(false));
+  $("cgToneSel").addEventListener("change", async () => {
+    if ($("cgToneSel").value === "photo_match") {
+      const ok = await autoMatchFromCurrentPhoto(false);
+      if (!ok) {
+        state.cgCustomTone = null;
+        state.cgMatchedLighting = null;
+        $("cgPhotoMatchRow").style.display = "none";
+        $("cgToneSel").value = "natural";
+      }
+    } else {
+      $("cgPhotoMatchRow").style.display = "none";
+    }
+    drawAiOverlay();
+  });
+  $("cgCoupleAvatar").addEventListener("change", () => {
+    if (!$("cgCoupleAvatar").checked) state.paAvatar?.setContact?.(null);
+  });
+  $("cgClosure").addEventListener("input", () => { $("cgClosureVal").textContent = parseFloat($("cgClosure").value).toFixed(2); });
+  $("cgSlide").addEventListener("input", () => { $("cgSlideVal").textContent = parseFloat($("cgSlide").value).toFixed(2); });
 
   // ---- Bootstrap ----
   async function init() {

@@ -15,7 +15,7 @@ import { runtime } from './run';
 import { plate, grow, edge } from './plate';
 import { alone, filled, sized, type Alone } from './alone';
 import type { NatuPyCoeff, NatuPyConfig, NatuPyTelemetry } from './natupy';
-import type { Stand } from './stand';
+import type { ContactReaction, HandLandmarkSet, Stand } from './stand';
 
 export type Film = {
   n: number;
@@ -87,6 +87,8 @@ export type Do =
   | { natupy: { coeff: NatuPyCoeff; cfg: NatuPyConfig } | null; id: number }
   | { natupyTune: { softness?: number; damping?: number; gain?: number; speechGain?: number; motion?: string; bodyGain?: number; offsetX?: number; offsetY?: number; rigScale?: number; spreadX?: number }; id: number }
   | { speech: number; id: number }
+  | { contact: ContactReaction | null; id: number }
+  | { hands: HandLandmarkSet | null; id: number }
   | { film: Film; id: number };
 export type Done =
   | { id: number; out: any; times?: Record<string, number> }
@@ -271,6 +273,8 @@ const point3 = (x: Float32Array, i: number) => new ort.Tensor('float32', x.slice
 let activeStand: Stand | undefined;
 let lastTelemAt = 0;
 let pendingNatuPy: { coeff: NatuPyCoeff; cfg: NatuPyConfig } | null = null;
+let pendingContact: ContactReaction | null = null;
+let pendingHands: HandLandmarkSet | null = null;
 const pushNatuPyTelem = () => {
   const t = activeStand?.natupyTelemetry;
   if (!t) return;
@@ -295,6 +299,12 @@ onmessage = async ({ data: d }: MessageEvent<Do>) => {
       if (pendingNatuPy) Object.assign(pendingNatuPy.cfg, d.natupyTune);
     } else if ('speech' in d) {
       activeStand?.setSpeech(d.speech);
+    } else if ('contact' in d) {
+      pendingContact = d.contact;
+      activeStand?.setContact(d.contact);
+    } else if ('hands' in d) {
+      pendingHands = d.hands;
+      activeStand?.setHandLandmarks(d.hands);
     }
     else if ('there' in d) {
       there = { from: share(), to: d.there ? 1 : 0, at: performance.now(), ms: d.ms };
@@ -628,6 +638,8 @@ async function smooth(stage: Stage, meta?: Meta, bin?: ArrayBuffer) {
     (p as Light).stage(canvas, pic, maps, 0, { body: who.body, show: clear });
     activeStand = (p as Light).stand;
     if (activeStand && pendingNatuPy) activeStand.attachNatuPy(pendingNatuPy.coeff, pendingNatuPy.cfg);
+    if (activeStand && pendingContact) activeStand.setContact(pendingContact);
+    if (activeStand && pendingHands) activeStand.setHandLandmarks(pendingHands);
   }
   else p.stage(canvas, pic, maps);
   void p.lost.then(why => tell({ lost: String((why as GPUDeviceLostInfo)?.message || why) }));
@@ -749,6 +761,8 @@ async function patient({ canvas, pic, maps, clear, one: who }: Stage) {
   await net('stitch');
   activeStand = p.stand;
   if (activeStand && pendingNatuPy) activeStand.attachNatuPy(pendingNatuPy.coeff, pendingNatuPy.cfg);
+  if (activeStand && pendingContact) activeStand.setContact(pendingContact);
+  if (activeStand && pendingHands) activeStand.setHandLandmarks(pendingHands);
   return { sharp: true, way: 'quick', each: p.each, size: p.size, chip: `processor, ${p.cores} at a time` };
 }
 async function begin(stage: Stage) {

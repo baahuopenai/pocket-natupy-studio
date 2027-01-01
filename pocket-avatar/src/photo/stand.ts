@@ -9,6 +9,40 @@ export type Joints = Float32Array;
 type P = [number, number];
 /** How the head is held at this moment, against the photo: tilted (radians, clockwise) and moved (pixels of the photo). */
 export type Held = { turn: number; x: number; y: number };
+/** Live external soft-contact / IK reaction driven by continuum-grasp (safe ergonomic interactions). */
+export type ContactReaction = {
+  active: boolean;
+  mode?: 'dome' | 'cylinder' | 'tube' | 'bilateral';
+  /** How strongly continuum-grasp drives the character's own real arms & hands (0..1, default 0.85). */
+  driveStrength?: number;
+  /** Gentle head lean/tilt (radians) into dome pat/rest or balanced posture. */
+  headTiltRad?: number;
+  /** Gentle head nod offset (fraction of shoulder width, + = down). */
+  headNodFrac?: number;
+  /** Torso balance roll (radians) & shift (fraction of shoulder width). */
+  torsoRollRad?: number;
+  torsoShiftX?: number;
+  torsoShiftY?: number;
+  /** External soft-contact impulse fed directly into NatuPy 5-DOF dynamics (-1..1). */
+  chestImpulseX?: number;
+  chestImpulseY?: number;
+  /** Optional chest-relative arm targets (metres: +X right, +Y up) for avatar's own arms & hands. */
+  arms?: Partial<
+    Record<
+      'L' | 'R',
+      {
+        elbow: [number, number];
+        wrist: [number, number];
+        /** Optional unit palm-to-finger direction in chest frame (+X right, +Y up). */
+        handDir?: [number, number];
+        /** Live finger curl 0 (open) .. 1 (grasped/cupped) driving MediaPipe 21-pt hand warp. */
+        curl?: number;
+      }
+    >
+  >;
+};
+/** Normalized (0..1) 21-keypoint MediaPipe HandLandmarker points per subject side. */
+export type HandLandmarkSet = Partial<Record<'L' | 'R', [number, number][]>>;
 /** A bone: from where to where, how thick, and what it does to a spot. */
 type Bone = { a: P; b: P; r: number; m: Float32Array };
 const mid = (a: P, b: P): P => [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2],
@@ -69,6 +103,18 @@ export class Stand {
   private speechSmooth = 0;
   private motionMode = 'idle_stand';
   private bodyGain = 1.0;
+  private contactTarget: ContactReaction | null = null;
+  private handLandmarks: HandLandmarkSet | null = null;
+  private contactBlend = 0;
+  private cHeadTilt = 0;
+  private cHeadNod = 0;
+  private cTorsoRoll = 0;
+  private cTorsoX = 0;
+  private cTorsoY = 0;
+  private cImpX = 0;
+  private cImpY = 0;
+  private cArmBlend: Record<'L' | 'R', number> = { L: 0, R: 0 };
+  private cCurl: Record<'L' | 'R', number> = { L: 0, R: 0 };
   private set!: (t: number, dt: number, held?: Held) => void;
   constructor({ rgba, w, h, lower = 0 }: Alone, joints: Joints | undefined, [x0, y0, bw, bh]: number[], side: number, face: P) {
     this.viewBox = [x0, y0, bw, bh];
@@ -179,7 +225,19 @@ export class Stand {
       chest = this.bone([C[0], C[1] + 0.12 * side], mid(C, H), 0.42 * wide),
       hip = this.bone([H[0], H[1] - 0.12 * tall], H, 0.42 * wide),
       limb = 0.17 * wide;
-    type Arm = { s: P; e: P; w: P; f: P; up: Float32Array; low: Float32Array; out: number; free: number; a: Spring; b: Spring };
+    type Arm = {
+      s: P;
+      e: P;
+      w: P;
+      f: P;
+      up: Float32Array;
+      low: Float32Array;
+      hand: Float32Array;
+      out: number;
+      free: number;
+      a: Spring;
+      b: Spring;
+    };
     const arms: Arm[] = [];
     if (trunk)
       for (const [s, e, w, f, out] of [
@@ -197,8 +255,9 @@ export class Stand {
           e: E,
           w: W,
           f: F,
-          up: this.bone(A, E, limb),
-          low: this.bone(E, F, limb * 0.9),
+          up: this.bone(A, E, limb * 0.88),
+          low: this.bone(E, W, limb * 0.78),
+          hand: this.bone(W, F, limb * 0.68),
           out: out * Math.sign(sl[0] - sr[0]),
           free: hangs ? 1 : 0.15,
           a: new Spring(26, 4.2),
@@ -254,6 +313,19 @@ export class Stand {
         go = follow.to(0.12 * own, safeDt);
       const weight = from + (to - from) * ease((t - at) / long),
         drift = 0.1 * Math.sin(t * 0.61) + 0.07 * Math.sin(t * 1.13 + 1);
+      // Smoothly blend continuum-grasp soft-contact reaction (head lean/nod, torso balance, chest impulse, arm IK)
+      const cOn = this.contactTarget?.active ? 1 : 0;
+      const cRate = Math.min(1, safeDt * 7.5);
+      this.contactBlend += (cOn - this.contactBlend) * cRate;
+      const ct = this.contactTarget;
+      const clampNum = (v: number | undefined, lo: number, hi: number) => Math.max(lo, Math.min(hi, v ?? 0));
+      this.cHeadTilt += ((cOn ? clampNum(ct?.headTiltRad, -0.22, 0.22) : 0) - this.cHeadTilt) * cRate;
+      this.cHeadNod += ((cOn ? clampNum(ct?.headNodFrac, -0.08, 0.10) : 0) - this.cHeadNod) * cRate;
+      this.cTorsoRoll += ((cOn ? clampNum(ct?.torsoRollRad, -0.14, 0.14) : 0) - this.cTorsoRoll) * cRate;
+      this.cTorsoX += ((cOn ? clampNum(ct?.torsoShiftX, -0.10, 0.10) : 0) - this.cTorsoX) * cRate;
+      this.cTorsoY += ((cOn ? clampNum(ct?.torsoShiftY, -0.06, 0.06) : 0) - this.cTorsoY) * cRate;
+      this.cImpX += ((cOn ? clampNum(ct?.chestImpulseX, -1.0, 1.0) : 0) - this.cImpX) * cRate;
+      this.cImpY += ((cOn ? clampNum(ct?.chestImpulseY, -1.0, 1.0) : 0) - this.cImpY) * cRate;
       let s = (weight + drift) * small * g,
         air = (0.5 - 0.5 * Math.cos(t * 1.45)) * g + sp * 0.48 * (0.5 + 0.5 * Math.sin(t * 7.2)),
         bobY = 0,
@@ -290,12 +362,16 @@ export class Stand {
       }
       const late = lean.to(s, safeDt),
         tilt = 0.034 * s, // the hip over the standing leg is the higher one
-        H2: P = [H[0] + 0.085 * wide * s, H[1] + 0.012 * wide * Math.abs(s) + bobY * 0.42],
-        bow = (-0.05 * wide * s + 0.02 * wide * late) / tall + go + extraRoll, // the chest comes back over the feet
+        H2: P = [
+          H[0] + 0.085 * wide * s + this.cTorsoX * wide * 0.45,
+          H[1] + 0.012 * wide * Math.abs(s) + bobY * 0.42 + this.cTorsoY * wide * 0.35,
+        ],
+        bow = (-0.05 * wide * s + 0.02 * wide * late) / tall + go + extraRoll + this.cTorsoRoll * 0.55, // the chest comes back over the feet
         C2 = turned(C, H, bow, H2);
+      C2[0] += this.cTorsoX * wide * 0.55;
       C2[1] -= 0.013 * wide * air;
-      C2[1] += bobY * 0.58;
-      const back = -0.026 * late + 0.004 * Math.sin(t * 0.47) * g - extraRoll * 0.45;
+      C2[1] += bobY * 0.58 + this.cTorsoY * wide * 0.65;
+      const back = -0.026 * late + 0.004 * Math.sin(t * 0.47) * g - extraRoll * 0.45 - this.cTorsoRoll;
       rigid(hip, H, -tilt, H2);
       rigid(chest, C, go - back, C2);
       this.chestOrigin = C;
@@ -312,10 +388,10 @@ export class Stand {
       chest[3] *= bh;
       chest[4] = chest[4] * w + C2[0] * (1 - w);
       chest[5] = chest[5] * bh + C2[1] * (1 - bh);
-      const up = -back * 0.35 + 0.006 * Math.sin(t * 0.71 + 2) * g + (held?.turn ?? 0),
-        bend = -back * 0.7 + own,
+      const up = -back * 0.35 + 0.006 * Math.sin(t * 0.71 + 2) * g + (held?.turn ?? 0) + this.cHeadTilt,
+        bend = -back * 0.7 + own + this.cHeadTilt * 0.42,
         J2 = turned(J, C, bend, C2);
-      const down = (held?.y ?? 0) + lower + sp * 2.2 * Math.sin(t * 5.4) * (wide / 140) * g;
+      const down = (held?.y ?? 0) + lower + sp * 2.2 * Math.sin(t * 5.4) * (wide / 140) * g + this.cHeadNod * wide;
       J2[1] += down;
       rigid(neck, C, bend, [C2[0], C2[1] + 0.5 * down]);
       rigid(head, J, up, J2);
@@ -345,11 +421,51 @@ export class Stand {
           one = a.a.to(a.free * (0.5 * back + (0.05 * (s2[0] - a.s[0])) / wide) + go, safeDt),
           two = a.b.to(one * 1.35 + a.free * 0.015 * Math.sin(t * 0.77 + i) * (g + armBoost * 0.5), safeDt),
           e2 = turned(a.e, a.s, -one, s2),
+          w2 = turned(a.w, a.e, -two, e2),
           f2 = turned(a.f, a.e, -two, e2);
-        line(a.up, a.s, a.e, s2, e2);
-        line(a.low, a.e, a.f, e2, f2);
-        lj[i === 0 ? 13 : 14] = e2;
-        lj[i === 0 ? 15 : 16] = f2;
+        // Continuum-grasp IK drives the avatar's OWN real arms, wrists & hands smoothly!
+        const sideKey: 'L' | 'R' = i === 0 ? 'L' : 'R';
+        const strength = Math.max(0, Math.min(1, this.contactTarget?.driveStrength ?? 0.85));
+        const armIk = this.contactBlend > 0.01 ? this.contactTarget?.arms?.[sideKey] : undefined;
+        const wantBl = armIk ? Math.min(0.95, this.contactBlend * strength) : 0;
+        this.cArmBlend[sideKey] += (wantBl - this.cArmBlend[sideKey]) * cRate;
+        this.cCurl[sideKey] += ((armIk?.curl ?? 0) * (armIk ? 1 : 0) - this.cCurl[sideKey]) * cRate;
+        const bl = this.cArmBlend[sideKey];
+        let eOut: P = e2;
+        let wOut: P = w2;
+        let fOut: P = f2;
+        if (armIk && bl > 0.01) {
+          const ppm = Math.max(80, wide / 0.29);
+          const tE: P = [C2[0] + armIk.elbow[0] * ppm, C2[1] - armIk.elbow[1] * ppm];
+          const tW: P = [C2[0] + armIk.wrist[0] * ppm, C2[1] - armIk.wrist[1] * ppm];
+          // Preserve photographed upper-arm & forearm lengths cleanly (zero rubbery stretching!)
+          const l1 = Math.max(20, far(a.s, a.e));
+          const l2 = Math.max(20, far(a.e, a.w));
+          const lH = Math.max(10, far(a.w, a.f));
+          const de = Math.hypot(tE[0] - s2[0], tE[1] - s2[1]) || 1;
+          const ke = l1 / de;
+          const ce: P = [s2[0] + (tE[0] - s2[0]) * ke, s2[1] + (tE[1] - s2[1]) * ke];
+          const dw = Math.hypot(tW[0] - ce[0], tW[1] - ce[1]) || 1;
+          const kw = l2 / dw;
+          const cw: P = [ce[0] + (tW[0] - ce[0]) * kw, ce[1] + (tW[1] - ce[1]) * kw];
+          eOut = [e2[0] + (ce[0] - e2[0]) * bl, e2[1] + (ce[1] - e2[1]) * bl];
+          wOut = [w2[0] + (cw[0] - w2[0]) * bl, w2[1] + (cw[1] - w2[1]) * bl];
+          // Re-aim wrist-to-finger hand bone along continuum-grasp palm direction when provided
+          if (armIk.handDir) {
+            const hl = Math.hypot(armIk.handDir[0], armIk.handDir[1]) || 1;
+            const cf: P = [cw[0] + (armIk.handDir[0] / hl) * lH, cw[1] - (armIk.handDir[1] / hl) * lH];
+            fOut = [f2[0] + (cf[0] - f2[0]) * bl, f2[1] + (cf[1] - f2[1]) * bl];
+          } else {
+            const fd = Math.hypot(wOut[0] - eOut[0], wOut[1] - eOut[1]) || 1;
+            fOut = [wOut[0] + ((wOut[0] - eOut[0]) / fd) * lH, wOut[1] + ((wOut[1] - eOut[1]) / fd) * lH];
+          }
+        }
+        line(a.up, a.s, a.e, s2, eOut);
+        line(a.low, a.e, a.w, eOut, wOut);
+        line(a.hand, a.w, a.f, wOut, fOut);
+        lj[i === 0 ? 13 : 14] = eOut;
+        lj[i === 0 ? 15 : 16] = wOut;
+        lj[i === 0 ? 19 : 20] = fOut;
       }
       this.liveJoints = lj;
     };
@@ -381,6 +497,12 @@ export class Stand {
   }
   setSpeech(level: number) {
     this.speechLevel = Math.max(0, Math.min(1, level));
+  }
+  setContact(contact: ContactReaction | null) {
+    this.contactTarget = contact;
+  }
+  setHandLandmarks(hands: HandLandmarkSet | null) {
+    this.handLandmarks = hands;
   }
   get natupyTelemetry(): NatuPyTelemetry | null {
     const t = this.natupy?.telemetry ?? null;
@@ -417,7 +539,52 @@ export class Stand {
       to[i + 1] = v;
     }
     if (this.natupy) {
-      this.natupy.apply(to, t, dt, this.thorax.x, this.thorax.y, this.thorax.angle, this.thorax.arm, this.speechSmooth);
+      this.natupy.apply(
+        to,
+        t,
+        dt,
+        this.thorax.x,
+        this.thorax.y,
+        this.thorax.angle,
+        this.thorax.arm,
+        this.speechSmooth,
+        this.cImpX * 4.5,
+        this.cImpY * 6.0,
+      );
+    }
+    // Localized real-finger curl/flex warp driven by MediaPipe 21-keypoint hand landmarks (zero pasted CGI!)
+    if (this.handLandmarks && this.contactBlend > 0.02) {
+      const [vx, vy, vw, vh] = this.viewBox;
+      for (const side of ['L', 'R'] as const) {
+        const lm = this.handLandmarks[side];
+        const curl = this.cCurl[side] * this.cArmBlend[side];
+        if (!lm || lm.length < 21 || curl < 0.02) continue;
+        // Compute live palm center in photo px (avg of wrist 0 + MCPs 5, 9, 13, 17)
+        const px = (idx: number): P => [vx + lm[idx][0] * vw, vy + lm[idx][1] * vh];
+        const p0 = px(0), p5 = px(5), p9 = px(9), p13 = px(13), p17 = px(17);
+        const palmCx = (p0[0] + p5[0] + p9[0] + p13[0] + p17[0]) / 5;
+        const palmCy = (p0[1] + p5[1] + p9[1] + p13[1] + p17[1]) / 5;
+        const palmR = Math.max(8, far(p0, p9));
+        // Pull each photographed fingertip group (thumb 2-4, index 6-8, mid 10-12, ring 14-16, pinky 18-20) softly toward palm center
+        const tips: P[] = [px(4), px(8), px(12), px(16), px(20)];
+        const reach = palmR * 0.62;
+        for (let i = 0; i < rest.length; i += 2) {
+          const rx = rest[i], ry = rest[i + 1];
+          let dx = 0, dy = 0;
+          for (let k = 0; k < 5; k++) {
+            const tp = tips[k];
+            const d = Math.hypot(rx - tp[0], ry - tp[1]);
+            if (d >= reach) continue;
+            const w = (1 - d / reach) * (1 - d / reach) * curl * 0.24;
+            dx += (palmCx - tp[0]) * w;
+            dy += (palmCy - tp[1]) * w;
+          }
+          if (dx || dy) {
+            to[i] += dx;
+            to[i + 1] += dy;
+          }
+        }
+      }
     }
     return to;
   }

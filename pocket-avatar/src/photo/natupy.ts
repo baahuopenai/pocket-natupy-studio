@@ -754,7 +754,7 @@ export class NatuPyCoupler {
    * cx, cy: chest bone position in photo pixels. angleRad: roll angle. arm: -1..1.
    * speech: 0..1 speaking amplitude envelope (adds subtle chest impulse while talking).
    */
-  apply(to: Float32Array, t: number, dt: number, cx: number, cy: number, angleRad: number, arm = 0, speech = 0) {
+  apply(to: Float32Array, t: number, dt: number, cx: number, cy: number, angleRad: number, arm = 0, speech = 0, contactFx = 0, contactFy = 0) {
     const safeDt = Math.max(1 / 240, Math.min(0.05, dt || 1 / 60));
     const px = cx / this.pxPerMetre;
     const py = -cy / this.pxPerMetre;
@@ -815,10 +815,10 @@ export class NatuPyCoupler {
       extraArm = g * 0.45 * Math.sin(a);
     }
 
-    // Speech-coupled chest excitation (syllable RMS from live AnalyserNode!).
+    // Speech-coupled chest excitation (syllable RMS from live AnalyserNode!) + external continuum-grasp impulse.
     const pulse = speech * this.speechGain * (3.2 * Math.sin(t * 14.0) + 1.6 * Math.sin(t * 6.5));
-    const fx = -ax + extraFx;
-    const fy = -ay - GRAVITY + pulse + extraFy;
+    const fx = -ax + extraFx + contactFx;
+    const fy = -ay - GRAVITY + pulse + extraFy + contactFy;
     const c = Math.cos(angleRad);
     const s = Math.sin(angleRad);
     const drive = [

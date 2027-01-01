@@ -40,6 +40,7 @@ POCKET_DIST_DIR = (ROOT_DIR / "pocket-avatar" / "dist").resolve()
 NATUPY_DATA_DIR = (ROOT_DIR / "pocket-avatar" / "src" / "photo" / "natupy-data").resolve()
 MEDIAPIPE_DIR = (ROOT_DIR / "pocket-avatar" / "node_modules" / "@mediapipe" / "tasks-vision").resolve()
 MODELS_DIR = (APP_DIR / "models").resolve()
+CONTINUUM_DIR = (ROOT_DIR / "continuum-grasp").resolve()
 
 sys.path.insert(0, str(VISUAL_DEMO_DIR))
 from image_demo import (  # noqa: E402
@@ -977,6 +978,36 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/stand_rig.js":
             self._send_bytes((STATIC_DIR / "stand_rig.js").read_bytes(), "text/javascript; charset=utf-8")
             return
+        if path == "/continuum_bridge.js":
+            self._send_bytes((STATIC_DIR / "continuum_bridge.js").read_bytes(), "text/javascript; charset=utf-8")
+            return
+        if path == "/realistic_hand_gl.js":
+            self._send_bytes((STATIC_DIR / "realistic_hand_gl.js").read_bytes(), "text/javascript; charset=utf-8")
+            return
+        if path == "/continuum-grasp" or path == "/continuum-grasp/":
+            idx = CONTINUUM_DIR / "index.html"
+            if not idx.is_file():
+                self._send_json({"error": "continuum-grasp not found"}, HTTPStatus.NOT_FOUND)
+                return
+            self._send_bytes(idx.read_bytes(), "text/html; charset=utf-8")
+            return
+        if path.startswith("/continuum-grasp/"):
+            rel = path[len("/continuum-grasp/"):].lstrip("/")
+            if not rel:
+                self._send_json({"error": "Not found"}, HTTPStatus.NOT_FOUND)
+                return
+            target = (CONTINUUM_DIR / rel).resolve()
+            try:
+                target.relative_to(CONTINUUM_DIR)
+            except ValueError:
+                self._send_json({"error": "Forbidden"}, HTTPStatus.FORBIDDEN)
+                return
+            if not target.is_file():
+                self._send_json({"error": "Asset not found"}, HTTPStatus.NOT_FOUND)
+                return
+            mime = MIME_OVERRIDES.get(target.suffix.lower()) or mimetypes.guess_type(target.name)[0] or "application/octet-stream"
+            self._send_bytes(target.read_bytes(), mime)
+            return
         if path == "/api/meta":
             presets_meta = [
                 {"id": pid, "label": info["label"], "cx": info["cx"], "cy": info["cy"], "scale_rel": info["scale_rel"], "url": f"/api/preset/{pid}"}
@@ -991,6 +1022,7 @@ class Handler(BaseHTTPRequestHandler):
                 "presets": presets_meta,
                 "point_order": POINT_ORDER,
                 "pocket_avatar_available": (POCKET_DIST_DIR / "pocket-avatar.js").exists(),
+                "continuum_grasp_available": (CONTINUUM_DIR / "src" / "index.js").exists(),
             })
             return
         if path.startswith("/api/preset/"):
