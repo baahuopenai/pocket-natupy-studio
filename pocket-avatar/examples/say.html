@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>It says what you type</title>
+    <link rel="stylesheet" href="look.css" />
+    <script type="module" src="/src/element.ts"></script>
+    <!-- On your own website: https://cdn.jsdelivr.net/gh/kerpopule/pocket-avatar@1/dist/pocket-avatar.js -->
+  </head>
+  <body>
+    <h1>It says what you type</h1>
+    <pocket-avatar character="mara"></pocket-avatar>
+    <form><input type="text" value="Hello! I live inside your browser." aria-label="What it should say" /><button>Speak</button></form>
+    <script type="module">
+      const avatar = document.querySelector('pocket-avatar');
+      document.querySelector('form').onsubmit = e => {
+        e.preventDefault();
+        avatar.speak(document.querySelector('input').value);
+      };
+    </script>
+  </body>
+</html>

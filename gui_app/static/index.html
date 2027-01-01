@@ -1,0 +1,1732 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pocket NatuPy Studio — AI Talking Avatar + Physics</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.ico" />
+<style>
+  :root {
+    --bg: #070b14;
+    --panel: #0f1729;
+    --card: #131d33;
+    --border: #233252;
+    --text: #e6eefc;
+    --muted: #8ea3c7;
+    --accent: #38bdf8;
+    --orange: #f97316;
+    --green: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --violet: #a78bfa;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: Inter, "Segoe UI", system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  header {
+    display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap;
+    padding: 11px 20px;
+    background: rgba(12, 18, 32, 0.95);
+    border-bottom: 1px solid var(--border);
+    position: sticky; top: 0; z-index: 25;
+    backdrop-filter: blur(8px);
+  }
+  .brand { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-size: 18px; letter-spacing: -0.02em; font-weight: 700; }
+  .brand span { color: var(--muted); font-size: 12px; }
+  .status-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 10px; border-radius: 999px;
+    background: #13203a; border: 1px solid var(--border);
+    color: var(--muted); font-size: 12px;
+  }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); }
+  .dot.busy { background: var(--warn); animation: pulse 0.9s infinite alternate; }
+  .dot.err { background: var(--danger); }
+  @keyframes pulse { from { opacity: 0.4; } to { opacity: 1; } }
+
+  main.studio {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 396px;
+    gap: 16px;
+    padding: 16px 20px 24px;
+    max-width: 1540px;
+    margin: 0 auto;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    main.studio { grid-template-columns: 1fr; }
+    .stage-col { position: static !important; }
+  }
+
+  .stage-col {
+    position: sticky; top: 68px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .viewport-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .canvas-wrap {
+    position: relative;
+    width: 100%;
+    height: 540px;
+    max-height: 66vh;
+    min-height: 400px;
+    background: radial-gradient(farthest-corner at 50% 36%, #33528f, #0c1330);
+    border-radius: 8px;
+    border: 1px solid #1a2742;
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    user-select: none;
+    transition: background 0.25s;
+  }
+  .canvas-wrap.checker {
+    background-image:
+      linear-gradient(45deg, #1b2436 25%, transparent 25%),
+      linear-gradient(-45deg, #1b2436 25%, transparent 25%),
+      linear-gradient(45deg, transparent 75%, #1b2436 75%),
+      linear-gradient(-45deg, transparent 75%, #1b2436 75%);
+    background-size: 20px 20px;
+    background-position: 0 0, 0 10px, 10px -10px, -10px 0;
+    background-color: #101725;
+  }
+  #aiStage {
+    position: relative; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+  }
+  #paHost { width: 100%; height: 100%; display: none; align-items: center; justify-content: center; position: relative; z-index: 1; }
+  #photoBgBlur, #photoBgImg {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; display: none; z-index: 0;
+  }
+  #photoBgBlur { object-fit: cover; filter: blur(22px) brightness(0.86); transform: scale(1.08); }
+  #photoBgImg { object-fit: contain; object-position: center; }
+  #aiOverlayCanvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 3; }
+  #aiOverlayCanvas.adjusting { pointer-events: auto; cursor: move; }
+  .sub-card {
+    background: #0c1629; border: 1px solid #22385e; border-radius: 8px;
+    padding: 8px 10px; display: flex; flex-direction: column; gap: 8px;
+  }
+
+  #paPlaceholder {
+    text-align: center; padding: 26px 28px; max-width: 470px; color: #eef5ff;
+    background: rgba(10, 16, 30, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 12px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+    z-index: 2;
+  }
+  #paPlaceholder h3 { margin: 0 0 8px; font-size: 18px; }
+  #paPlaceholder p { margin: 0 0 14px; color: #cbd8ee; font-size: 12.5px; line-height: 1.5; }
+  .placeholder-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+  .hint-chip {
+    position: absolute; top: 10px; left: 10px;
+    padding: 4px 9px; border-radius: 6px;
+    background: rgba(8, 12, 22, 0.78);
+    border: 1px solid rgba(56, 189, 248, 0.28);
+    color: #c5d6f0; font-size: 11px; pointer-events: none; z-index: 4;
+  }
+  .hint-chip.right { left: auto; right: 10px; border-color: rgba(249, 115, 22, 0.35); color: #fed7aa; }
+  .hint-chip.ai { border-color: rgba(34, 197, 94, 0.42); color: #bbf7d0; }
+  .made-ai-badge {
+    position: absolute; bottom: 10px; right: 10px; z-index: 4;
+    padding: 2px 7px; border-radius: 5px;
+    background: rgba(8, 12, 22, 0.72); border: 1px solid rgba(255,255,255,0.18);
+    color: rgba(255,255,255,0.84); font-size: 10px; font-weight: 600; letter-spacing: 0.03em;
+    pointer-events: none;
+  }
+
+  .prog-wrap { width: 100%; height: 6px; background: #0a101d; border-radius: 99px; overflow: hidden; border: 1px solid var(--border); display: none; }
+  .prog-bar { height: 100%; width: 0%; background: linear-gradient(90deg, var(--accent), var(--violet)); transition: width 0.2s; }
+
+  .transport { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .mono { font-variant-numeric: tabular-nums; font-family: "Cascadia Code", ui-monospace, Consolas, monospace; font-size: 11.5px; color: #c7d7f0; }
+
+  .speak-bar {
+    display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+    padding-top: 8px; border-top: 1px solid #1e2d4a;
+  }
+  .speak-bar input[type="text"] { flex: 1; min-width: 180px; }
+  .voice-chip {
+    font-size: 10.5px; padding: 3px 7px; border-radius: 99px;
+    background: #13223e; border: 1px solid #263d66; color: #9fb7de;
+    white-space: nowrap;
+  }
+  .voice-chip.ai { border-color: rgba(34,197,94,0.45); color: #86efac; }
+
+  .metrics-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  @media (max-width: 640px) { .metrics-row { grid-template-columns: repeat(2, 1fr); } }
+  .metric { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+  .metric .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); display: flex; justify-content: space-between; align-items: center; }
+  .metric .v { font-size: 15px; font-weight: 600; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .live-pill { font-size: 9px; padding: 1px 5px; border-radius: 99px; background: rgba(34,197,94,0.18); color: #86efac; letter-spacing: 0.05em; }
+
+  .spark-row { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.95fr) minmax(0, 0.95fr); gap: 10px; }
+  @media (max-width: 1120px) { .spark-row { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 720px) { .spark-row { grid-template-columns: 1fr; } }
+  .spark-card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; }
+  .spark-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; font-size: 11px; color: var(--muted); gap: 6px; }
+  canvas.spark { width: 100%; height: 68px; display: block; border-radius: 4px; background: #0a101d; }
+  canvas.orbit { width: 100%; height: 84px; display: block; border-radius: 4px; background: #0a101d; }
+  .colorbar {
+    height: 10px; border-radius: 4px; margin-top: 6px;
+    background: linear-gradient(90deg, #262a76, #2682d2, #20c6aa, #b9e03a, #f58220, #d22020);
+    border: 1px solid #33476b;
+  }
+  .cb-labels { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 3px; }
+  .bench-badge { display: inline-block; font-size: 10px; padding: 1px 6px; border-radius: 4px; background: #1d3557; color: #93c5fd; margin-left: 4px; }
+  .bench-badge.warn { background: #452809; color: #fbbf24; }
+  .kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: #182542; border: 1px solid #2b3f66; color: #b7c9e6; font-family: ui-monospace, monospace; }
+
+  .controls-col { display: flex; flex-direction: column; gap: 12px; }
+  .section {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 12px 14px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .section h2 {
+    margin: 0; font-size: 11.5px; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--accent); font-weight: 600;
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .dropzone {
+    border: 1.5px dashed #344a75; border-radius: 8px; padding: 11px;
+    text-align: center; background: #0c1426; cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--accent); background: #111f3b; }
+  .dropzone strong { color: var(--text); display: block; font-size: 12.5px; }
+  .dropzone small { color: var(--muted); font-size: 11px; }
+
+  .pill-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  button {
+    background: #17243f; color: var(--text); border: 1px solid #2b3e66;
+    border-radius: 7px; padding: 6px 10px; font-size: 12px;
+    cursor: pointer; transition: background 0.12s, border-color 0.12s; font-family: inherit;
+  }
+  button:hover { background: #203156; border-color: #3f5c94; }
+  button.active { background: #0c4a6e; border-color: var(--accent); color: #e0f2fe; font-weight: 600; }
+  button.primary { background: #0284c7; border-color: #38bdf8; color: white; font-weight: 600; }
+  button.primary:hover { background: #0369a1; }
+  button.orange { background: #c2410c; border-color: #f97316; color: white; font-weight: 600; }
+  button.orange:hover { background: #9a3412; }
+  button.green { background: #15803d; border-color: #22c55e; color: white; font-weight: 600; }
+  button.green:hover { background: #166534; }
+  button:disabled { opacity: 0.48; cursor: not-allowed; }
+  .seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
+  .swatch {
+    width: 24px; height: 24px; border-radius: 6px; border: 2px solid #2b3e66;
+    cursor: pointer; padding: 0; position: relative;
+  }
+  .swatch.active { border-color: var(--accent); transform: scale(1.08); }
+  .swatch.checker-sw {
+    background-image: linear-gradient(45deg, #334155 25%, transparent 25%), linear-gradient(-45deg, #334155 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #334155 75%), linear-gradient(-45deg, transparent 75%, #334155 75%);
+    background-size: 10px 10px; background-position: 0 0, 0 5px, 5px -5px, -5px 0; background-color: #0f172a;
+  }
+
+  label.field { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #c7d7f0; }
+  .field-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .field-head span.val { color: var(--accent); font-family: ui-monospace, monospace; font-size: 11.5px; }
+  select, input[type="text"] {
+    background: #0c1426; color: var(--text); border: 1px solid #2b3e66;
+    border-radius: 6px; padding: 6px 8px; font-size: 12.5px; width: 100%; font-family: inherit;
+  }
+  input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
+  label.chk { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #cbd8ee; cursor: pointer; }
+  label.chk input { accent-color: var(--accent); margin: 0; }
+  .adult-box { background: #102033; border: 1px solid #284b63; border-radius: 8px; padding: 8px 10px; }
+  .phys-toggle-box { background: #1a1b2e; border: 1px solid #4c3575; border-radius: 8px; padding: 8px 10px; }
+  .warn-note {
+    font-size: 11px; color: #fcd34d; background: #362208;
+    border: 1px solid #6b420f; border-radius: 6px; padding: 6px 8px;
+  }
+  .transcript-box {
+    background: #0a101d; border: 1px solid var(--border); border-radius: 6px;
+    padding: 7px 9px; max-height: 110px; overflow-y: auto; font-size: 11.5px; color: #cbd8ee;
+  }
+  .transcript-box div { margin-bottom: 4px; }
+  .transcript-box b { color: var(--accent); }
+  details summary { cursor: pointer; color: var(--muted); font-size: 12px; font-weight: 500; }
+  details[open] summary { margin-bottom: 8px; color: var(--text); }
+  .export-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+  footer {
+    max-width: 1540px; margin: 0 auto; padding: 10px 20px 24px;
+    color: var(--muted); font-size: 11.5px; border-top: 1px solid #17223a;
+    display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  footer a { color: var(--accent); text-decoration: none; }
+  footer a:hover { text-decoration: underline; }
+
+  #toast {
+    position: fixed; bottom: 18px; right: 18px; z-index: 40;
+    background: #162441; border: 1px solid var(--accent);
+    color: var(--text); padding: 9px 14px; border-radius: 8px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    display: none; font-size: 12.5px; max-width: 380px;
+  }
+  #toast.err { border-color: var(--danger); background: #2d1419; color: #fecaca; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <h1>Pocket NatuPy Studio</h1>
+    <span>AI Talking Avatar with live NatuPy 5-DOF physics, speaking, voice chat &amp; overlays</span>
+  </div>
+  <div class="status-pill"><span id="statusDot" class="dot"></span><span id="statusText">Engine ready</span></div>
+</header>
+
+<main class="studio">
+  <!-- ==================== AI AVATAR VIEWPORT + SPEECH + LIVE TELEMETRY ==================== -->
+  <section class="stage-col">
+    <div class="viewport-card">
+      <div class="canvas-wrap" id="canvasWrap">
+        <div id="aiStage">
+          <img id="photoBgBlur" alt="" />
+          <img id="photoBgImg" alt="" />
+          <div id="paPlaceholder">
+            <h3>AI Talking Avatar + NatuPy Physics</h3>
+            <p>
+              Runs <strong>100% locally in your browser</strong> with blinking, eye gaze, neural lip-sync, 41 voices, 31 languages, LLM voice chat, and <strong>NatuPy 5-DOF secondary physics</strong> on the live body mesh. First launch downloads ~100–135 MB from Hugging Face and caches it locally.
+            </p>
+            <div class="placeholder-actions">
+              <button type="button" id="paLoadBtn" class="primary" style="padding:9px 16px;">Load Character (<span id="paLoadCharName">Mara</span>)</button>
+              <button type="button" id="paUploadBtn" class="orange" style="padding:9px 16px;">Upload Your Photo</button>
+            </div>
+          </div>
+          <div id="paHost"></div>
+          <canvas id="aiOverlayCanvas"></canvas>
+        </div>
+
+        <div class="hint-chip">Live neural face + Stand body mesh</div>
+        <div class="hint-chip right" id="rendererChip">AI Avatar (not loaded)</div>
+        <div class="made-ai-badge" id="madeBadge">Made with AI</div>
+      </div>
+
+      <div class="prog-wrap" id="paProgWrap"><div class="prog-bar" id="paProgBar"></div></div>
+
+      <div class="transport">
+        <span class="mono" id="paStatus">Engine ready · click Load Character or Upload Your Photo</span>
+        <div class="pill-row" style="align-items:center;">
+          <span class="kbd" title="Toggle overlays">C</span>
+          <button type="button" id="adjustRigBtn" disabled title="Drag chest box to reposition, drag corner handle or scroll to resize NatuPy">Adjust Rig</button>
+          <button type="button" id="aiCleanBtn" title="Hide or show heatmap, skeleton, dots & guides (C)">Clean View</button>
+          <button type="button" id="paDestroyBtn" disabled>Unload AI</button>
+        </div>
+      </div>
+
+      <!-- Unified Neural Voice & Speech Bar -->
+      <div class="speak-bar">
+        <input id="speakText" type="text" value="Hello! I breathe, shift weight, nod, speak, and move naturally with Pocket Avatar and NatuPy physics." placeholder="Type anything for the avatar to speak..." />
+        <button type="button" id="speakBtn" class="orange" disabled title="Speak with neural lip-sync + live syllable RMS driving breathing & NatuPy chest physics">Speak</button>
+        <button type="button" id="audioBtn" disabled title="Lip-sync any uploaded audio file with real-time RMS physics">Audio</button>
+        <input type="file" id="audioFile" accept="audio/*" hidden />
+        <button type="button" id="stopBtn" disabled title="Stop speaking">Stop</button>
+        <button type="button" id="testAudioBtn" title="Play a 0.4s chime to test if browser/tab/speaker audio works">Test</button>
+        <button type="button" id="micChatBtn" class="primary" disabled title="Start or stop hands-free local AI voice conversation">Mic Chat</button>
+        <span class="voice-chip" id="voiceChip">AI · default</span>
+      </div>
+    </div>
+
+    <!-- Real-time NatuPy Worker Telemetry -->
+    <div class="metrics-row">
+      <div class="metric"><div class="k">Left N3 y <span id="telemBadgeL" class="live-pill" style="display:none;">LIVE</span></div><div class="v" id="mLeftY">+0.0 mm</div></div>
+      <div class="metric"><div class="k">Right N3 y</div><div class="v" id="mRightY">+0.0 mm</div></div>
+      <div class="metric"><div class="k">N3 Vertical Range</div><div class="v" id="mRange">0.0 mm</div></div>
+      <div class="metric"><div class="k">Peak 2D / 3D</div><div class="v" id="mPeak">0.0 / 0.0</div></div>
+    </div>
+
+    <div class="spark-row">
+      <div class="spark-card">
+        <div class="spark-head">
+          <span>Live N3 Vertical Sway (L: cyan, R: violet)</span>
+          <span class="mono" id="sparkAmp">±20 mm</span>
+        </div>
+        <canvas class="spark" id="sparkCanvas" width="460" height="72"></canvas>
+        <div class="colorbar"></div>
+        <div class="cb-labels"><span>0 mm</span><span>In-plane disp. heatmap</span><span id="cbMax">40 mm</span></div>
+      </div>
+      <div class="spark-card">
+        <div class="spark-head">
+          <span>3D N3 Orbit (x-y · z-y)</span>
+          <span class="mono" id="orbitRange">±20 mm</span>
+        </div>
+        <canvas class="orbit" id="orbitCanvas" width="240" height="88"></canvas>
+      </div>
+      <div class="spark-card">
+        <div class="spark-head">
+          <span>FEM Reference Benchmark</span>
+          <span id="benchRole" class="bench-badge">no ref</span>
+        </div>
+        <div id="benchBody" style="font-size:12px; color:#cbd8ee;">
+          Load a character or photo to stream real-time NatuPy physics telemetry.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== CONTROLS ==================== -->
+  <aside class="controls-col">
+    <!-- 1. AI Avatar & Backdrop -->
+    <div class="section">
+      <h2>1. AI Avatar &amp; Backdrop <span class="mono" id="paTelemSrc" style="font-size:10px; color:#86efac;">Ready</span></h2>
+      <label class="chk adult-box">
+        <input type="checkbox" id="adultChk" checked />
+        <span>I confirm this asset is an <strong>adult character/avatar</strong> (<code>adult=True</code>)</span>
+      </label>
+
+      <div class="dropzone" id="dropzone">
+        <strong>Upload or drop your photo</strong>
+        <small>PNG, JPG, or WEBP — animates directly as a live AI Talking Avatar</small>
+        <input type="file" id="imageInput" accept="image/png,image/jpeg,image/webp" hidden />
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          Adult Character
+          <select id="paCharSel"></select>
+        </label>
+        <label class="field">
+          <span>Framing (<code>show</code>)</span>
+          <select id="paShowSel">
+            <option value="half" selected>Half body</option>
+            <option value="whole">Full body</option>
+            <option value="bust">Headshot (bust — no torso)</option>
+          </select>
+        </label>
+      </div>
+      <label class="chk">
+        <input type="checkbox" id="paCpuChk" />
+        <span>Force CPU WebAssembly (<code>processor: true</code>)</span>
+      </label>
+      <button type="button" id="paApplyBtn" class="primary">Load / Switch Character</button>
+
+      <div class="field">
+        <div class="field-head">Stage Backdrop <span class="val" id="groundLabel">Night</span></div>
+        <div class="swatches" id="sharedSwatches"></div>
+      </div>
+    </div>
+
+    <!-- 2. NatuPy Physics & Motion -->
+    <div class="section">
+      <h2>2. NatuPy Physics &amp; Motion <span class="mono" id="paBridgeCfg" style="font-size:10.5px;">400 mL / bra</span></h2>
+      <label class="chk phys-toggle-box">
+        <input type="checkbox" id="enablePhysicsChk" checked />
+        <span><strong>Enable NatuPy 5-DOF Physics</strong> on avatar body</span>
+      </label>
+
+      <label class="field">
+        Volume (one breast)
+        <select id="volumeSel"></select>
+      </label>
+
+      <div class="field">
+        Condition
+        <div class="seg" id="condButtons">
+          <button type="button" data-cond="none">none</button>
+          <button type="button" data-cond="bra" class="active">bra</button>
+          <button type="button" data-cond="sports">sports</button>
+          <button type="button" data-cond="bikini">bikini</button>
+        </div>
+      </div>
+      <div class="warn-note" id="sportsWarn" style="display:none;">
+        Per NatuPy README: <code>sports</code> bra results in running are not reliable yet (model under-predicts motion and FEM run is flagged doubtful).
+      </div>
+
+      <label class="field">
+        Motion Profile
+        <select id="motionSel"></select>
+      </label>
+
+      <div class="grid-2">
+        <label class="field">
+          <div class="field-head">Softness <span class="val" id="softVal">1.00</span></div>
+          <input id="softness" type="range" min="1.0" max="2.0" step="0.05" value="1.0" />
+        </label>
+        <label class="field">
+          <div class="field-head">Damping <span class="val" id="dampVal">1.00</span></div>
+          <input id="damping" type="range" min="0.25" max="1.0" step="0.05" value="1.0" />
+        </label>
+      </div>
+
+      <div class="grid-2">
+        <label class="field">
+          <div class="field-head">Physics Gain <span class="val" id="gainVal">1.00×</span></div>
+          <input id="gain" type="range" min="0.5" max="3.0" step="0.05" value="1.0" />
+        </label>
+        <label class="field">
+          <div class="field-head">Body Sway Gain <span class="val" id="bodyGainVal">1.00×</span></div>
+          <input id="bodyGain" type="range" min="0.0" max="2.5" step="0.05" value="1.0" />
+        </label>
+      </div>
+
+      <label class="field">
+        <div class="field-head">Speech Chest Impulse <span class="val" id="speechGainVal">1.00×</span></div>
+        <input id="speechGain" type="range" min="0.0" max="2.5" step="0.1" value="1.0" />
+      </label>
+
+      <div class="sub-card">
+        <div class="field-head">
+          <strong style="color:#7dd3fc; font-size:11.5px;">Chest Position &amp; Size</strong>
+          <span class="val" id="rigCalStatus" style="font-size:10.5px;">Auto (shoulders)</span>
+        </div>
+        <div class="pill-row">
+          <button type="button" id="autoAlignBtn" class="orange" disabled title="Run lightweight local MediaPipe PoseLandmarker Lite (5.5 MB) to auto-fit chest position & size">Auto-Align (Lite Pose)</button>
+          <button type="button" id="adjustRigSideBtn" disabled title="Drag directly on the avatar to position & resize">Drag</button>
+          <button type="button" id="resetRigBtn" disabled>Reset</button>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <div class="field-head">Offset X <span class="val" id="offXVal">0.00</span></div>
+            <input id="offX" type="range" min="-0.35" max="0.35" step="0.005" value="0" />
+          </label>
+          <label class="field">
+            <div class="field-head">Offset Y <span class="val" id="offYVal">0.00</span></div>
+            <input id="offY" type="range" min="-0.35" max="0.45" step="0.005" value="0" />
+          </label>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            <div class="field-head">Chest Size <span class="val" id="rigScaleVal">1.00×</span></div>
+            <input id="rigScale" type="range" min="0.55" max="1.80" step="0.02" value="1.0" />
+          </label>
+          <label class="field">
+            <div class="field-head">L/R Spacing <span class="val" id="spreadXVal">1.00×</span></div>
+            <input id="spreadX" type="range" min="0.65" max="1.50" step="0.02" value="1.0" />
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3. Voice & Local AI Conversation -->
+    <div class="section">
+      <h2>3. Voice &amp; AI Conversation</h2>
+      <div class="grid-2">
+        <label class="field">
+          Language
+          <select id="paLangSel"></select>
+        </label>
+        <label class="field">
+          Voice
+          <select id="paVoiceSel"></select>
+        </label>
+      </div>
+      <div class="grid-2">
+        <label class="field">
+          Blend Voice
+          <select id="paVoice2Sel"><option value="">None</option></select>
+        </label>
+        <label class="field">
+          <div class="field-head">Blend Mix <span class="val" id="paMixVal">35%</span></div>
+          <input id="paMixRange" type="range" min="0" max="0.9" step="0.05" value="0.35" />
+        </label>
+      </div>
+      <div class="pill-row" style="align-items:center; justify-content:space-between;">
+        <button type="button" id="paSampleBtn" disabled style="flex:1;">Load Voice Sample Text</button>
+        <label class="chk" style="font-size:11px;" title="Fallback to Windows built-in speech synthesis if neural voice fails or is muted"><input type="checkbox" id="useBrowserTtsChk" /> Browser TTS</label>
+      </div>
+
+      <details>
+        <summary>Local AI Conversation (Ollama / OpenAI)</summary>
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <div class="grid-2">
+            <label class="field">
+              API Base URL
+              <input id="paBrainUrl" type="text" value="http://localhost:11434/v1" />
+            </label>
+            <label class="field">
+              Model
+              <input id="paBrainModel" type="text" value="gemma4" />
+            </label>
+          </div>
+          <label class="field">
+            Persona / Role
+            <input id="paRole" type="text" value="Friendly physics & 3D animation studio assistant." />
+          </label>
+          <div class="export-grid">
+            <button type="button" id="paTalkBtn" class="primary" disabled>Start Conversation</button>
+            <button type="button" id="paEndTalkBtn" disabled>End Talk</button>
+          </div>
+          <div class="transcript-box" id="paTranscript"><div style="color:#6f85ad;">Transcript appears here while conversing with a local LLM.</div></div>
+        </div>
+      </details>
+    </div>
+
+    <!-- 4. Live Overlays & Export -->
+    <div class="section">
+      <h2>4. Live Overlays &amp; Export</h2>
+      <div class="checks">
+        <label class="chk"><input type="checkbox" id="chkSkeleton" /> Show 33-joint skeleton</label>
+        <label class="chk"><input type="checkbox" id="chkHeatmap" checked /> Contour heatmap</label>
+        <label class="chk"><input type="checkbox" id="chkPoints" checked /> 19 surface points</label>
+        <label class="chk"><input type="checkbox" id="chkArrow" checked /> N3 tip arrow</label>
+        <label class="chk"><input type="checkbox" id="chkLabels" /> Point labels</label>
+        <label class="chk"><input type="checkbox" id="chkGuides" checked /> Chest guide frame</label>
+        <label class="chk"><input type="checkbox" id="chkLeft" checked /> Left side (+x)</label>
+        <label class="chk"><input type="checkbox" id="chkRight" checked /> Right side (-x)</label>
+        <label class="chk"><input type="checkbox" id="chkMadeAi" checked /> "Made with AI" label</label>
+      </div>
+      <div class="export-grid">
+        <button type="button" id="paFilmBtn" class="green" style="grid-column: 1 / -1;" disabled title="Film the live AI avatar speaking the text box as MP4">Export MP4 (Speaking Avatar)</button>
+        <button type="button" id="expCsvLBtn">CSV (Left, full)</button>
+        <button type="button" id="expCsvRBtn">CSV (Right, full)</button>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <div>
+    <strong>NatuPy</strong> (MIT) by るー (<a href="https://x.com/ru__ru__ru__ru" target="_blank" rel="noopener">@ru__ru__ru__ru</a>) — FEM-based 19-point secondary motion physics for adult 3D avatars.
+  </div>
+  <div>
+    Talking avatar by <a href="https://darlow.me" target="_blank" rel="noopener">Steve Darlow</a>, <a href="https://github.com/kerpopule/pocket-avatar" target="_blank" rel="noopener">Pocket Avatar</a> (Apache 2.0 / CC BY 4.0).
+  </div>
+</footer>
+
+<div id="toast"></div>
+
+<script type="module">
+const POSE_BONE_PAIRS = [
+  [11, 12], [11, 23], [12, 24], [23, 24],
+  [11, 13], [13, 15], [12, 14], [14, 16],
+  [23, 25], [25, 27], [24, 26], [26, 28],
+  [27, 31], [28, 32],
+];
+const ADULT_CHARS = ["mara", "grace", "lena", "nia", "violet", "yuki", "zuri", "opal", "june", "jade", "nana", "pearl", "rosa", "leo", "omar", "ravi", "mateo", "kai", "walter", "theo", "arun"];
+const LIVE_HIST = 96;
+const AI_MOTIONS = new Set(["idle_stand", "talking", "walk_sway", "run_unseen", "run_fitted", "bounce", "dance"]);
+
+(() => {
+  const $ = (id) => document.getElementById(id);
+
+  const state = {
+    meta: null,
+    condition: "bra",
+    ground: "night",
+    cleanView: false,
+    paMod: null,
+    paAvatar: null,
+    paTalk: null,
+    paLoadedSource: "",
+    paLastWorkerTelem: 0,
+    paLastOverlay: null,
+    paHistL: [],
+    paHistR: [],
+    paPeak2d: 0,
+    paPeak3d: 0,
+    sourcePhotoUrl: null,
+    sourcePhotoDataUrl: null,
+    inpaintedBgUrl: null,
+    adjustMode: false,
+    dragMode: null,
+    dragStart: null,
+    simDebounce: null,
+  };
+
+  function savePrefs() {
+    try {
+      localStorage.setItem("pocket_natupy_ai_v1", JSON.stringify({
+        volume: $("volumeSel").value,
+        condition: state.condition,
+        motion: $("motionSel").value,
+        softness: $("softness").value,
+        damping: $("damping").value,
+        gain: $("gain").value,
+        bodyGain: $("bodyGain").value,
+        speechGain: $("speechGain").value,
+        ground: state.ground,
+      }));
+    } catch {}
+  }
+
+  function loadPrefs() {
+    try {
+      const raw = localStorage.getItem("pocket_natupy_ai_v1") || localStorage.getItem("pocket_natupy_unified_v1");
+      return raw ? JSON.parse(raw) : null;
+    } catch { return null; }
+  }
+
+  function toast(msg, isErr = false) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.className = isErr ? "err" : "";
+    el.style.display = "block";
+    clearTimeout(toast._t);
+    toast._t = setTimeout(() => { el.style.display = "none"; }, isErr ? 5500 : 2800);
+  }
+
+  function setStatus(text, mode = "ok") {
+    $("statusText").textContent = text;
+    $("statusDot").className = "dot" + (mode === "busy" ? " busy" : mode === "err" ? " err" : "");
+  }
+
+  function refreshBridgeConfig() {
+    $("paBridgeCfg").textContent = `${$("volumeSel").value} mL / ${state.condition}`;
+    $("sportsWarn").style.display = (state.condition === "sports" && $("motionSel").value.startsWith("run")) ? "block" : "none";
+  }
+
+  function updateVoiceChip() {
+    const chip = $("voiceChip");
+    const v = selectedPaVoice() || state.paAvatar?.voice || "default";
+    chip.textContent = `AI · ${v}`;
+    chip.classList.toggle("ai", !!state.paAvatar);
+  }
+
+  function groundCss(g) {
+    if (!g || g.id === "photo") return "radial-gradient(farthest-corner at 50% 36%, #33528f, #0c1330)";
+    if (g.id === "off") return "none";
+    return `radial-gradient(farthest-corner at 50% 36%, ${g.inner}, ${g.outer})`;
+  }
+
+  function updatePhotoBgElements() {
+    const showPhoto = state.ground === "photo" && !!(state.inpaintedBgUrl || state.sourcePhotoUrl);
+    const url = state.inpaintedBgUrl || state.sourcePhotoUrl || "";
+    const blur = $("photoBgBlur"), exact = $("photoBgImg");
+    if (showPhoto) {
+      if (blur.getAttribute("src") !== url) blur.src = url;
+      if (exact.getAttribute("src") !== url) exact.src = url;
+      blur.style.display = "block";
+      exact.style.display = "block";
+      // Match the exact photo aspect inside the canvasWrap if target canvas exists
+      const sr = $("paHost").shadowRoot;
+      const target = sr ? sr.querySelector("canvas") : null;
+      if (target) {
+        const stR = $("aiStage").getBoundingClientRect();
+        const tR = target.getBoundingClientRect();
+        if (tR.width > 0 && tR.height > 0 && stR.width > 0) {
+          exact.style.inset = "auto";
+          exact.style.left = `${tR.left - stR.left}px`;
+          exact.style.top = `${tR.top - stR.top}px`;
+          exact.style.width = `${tR.width}px`;
+          exact.style.height = `${tR.height}px`;
+          exact.style.objectFit = "cover";
+        }
+      }
+    } else {
+      blur.style.display = "none";
+      exact.style.display = "none";
+    }
+    // Live miniature preview on the "From the photo" swatch
+    const sw = $("sharedSwatches").querySelector('.swatch[data-id="photo"]');
+    if (sw) {
+      sw.style.background = (state.sourcePhotoUrl)
+        ? `center/cover url("${state.sourcePhotoUrl}")`
+        : "linear-gradient(135deg,#1e293b 50%,#475569 50%)";
+    }
+  }
+
+  async function buildInpaintedBgForPhoto(dataUrl) {
+    try {
+      const img = new Image();
+      await new Promise((ok, no) => { img.onload = ok; img.onerror = no; img.src = dataUrl; });
+      // Try local MediaPipe Selfie Segmenter for a clean room mask; fallback to studio flood-fill
+      let maskUrl = null;
+      try {
+        const mp = await import("/mediapipe/vision_bundle.mjs");
+        if (!_mpVision) _mpVision = await mp.FilesetResolver.forVisionTasks("/mediapipe/wasm");
+        if (!window._mpSeg) {
+          for (const delegate of ["GPU", "CPU"]) {
+            try {
+              window._mpSeg = await mp.ImageSegmenter.createFromOptions(_mpVision, {
+                baseOptions: { modelAssetPath: "/models/selfie_segmenter.tflite", delegate },
+                runningMode: "IMAGE", outputCategoryMask: false, outputConfidenceMasks: true,
+              });
+              break;
+            } catch {}
+          }
+        }
+        if (window._mpSeg) {
+          const result = window._mpSeg.segment(img);
+          const masks = result.confidenceMasks || [];
+          if (masks.length) {
+            const conf = masks.length >= 2 ? masks[1] : masks[0];
+            const mw = conf.width, mh = conf.height, f32 = conf.getAsFloat32Array();
+            let cSum = 0, cN = 0, mSum = 0, mN = 0;
+            for (let y = 0; y < mh; y++) for (let x = 0; x < mw; x++) {
+              const v = f32[y * mw + x];
+              if (y < mh * 0.08 && (x < mw * 0.12 || x > mw * 0.88)) { cSum += v; cN++; }
+              if (x >= mw * 0.35 && x <= mw * 0.65 && y >= mh * 0.25 && y <= mh * 0.75) { mSum += v; mN++; }
+            }
+            const inv = (cN > 0 && mN > 0) && (cSum / cN > mSum / mN + 0.15);
+            const mc = document.createElement("canvas"); mc.width = mw; mc.height = mh;
+            const mg = mc.getContext("2d"), id = mg.createImageData(mw, mh);
+            for (let i = 0; i < mw * mh; i++) {
+              const val = Math.max(0, Math.min(255, Math.round((inv ? 1 - f32[i] : f32[i]) * 255)));
+              id.data[i * 4] = id.data[i * 4 + 1] = id.data[i * 4 + 2] = val; id.data[i * 4 + 3] = 255;
+            }
+            mg.putImageData(id, 0, 0);
+            maskUrl = mc.toDataURL("image/png");
+          }
+          result.close?.();
+        }
+      } catch {}
+      const body = { image_data: dataUrl, threshold: 28, max_size: 768 };
+      if (maskUrl) body.mask_data = maskUrl;
+      const res = await fetch("/api/segment", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data.bg_data && state.sourcePhotoDataUrl === dataUrl) {
+        state.inpaintedBgUrl = data.bg_data;
+        updatePhotoBgElements();
+      }
+    } catch {}
+  }
+
+  function applyGround(groundId) {
+    const g = (state.meta?.grounds || []).find((x) => x.id === groundId);
+    if (!g) return;
+    state.ground = groundId;
+    $("groundLabel").textContent = groundId === "photo" ? "Same as image" : g.name;
+    const wrap = $("canvasWrap");
+    wrap.classList.toggle("checker", groundId === "off");
+    wrap.style.background = groundId === "off" ? "" : groundCss(g);
+    $("sharedSwatches").querySelectorAll(".swatch").forEach((sw) => sw.classList.toggle("active", sw.dataset.id === groundId));
+    updatePhotoBgElements();
+  }
+
+  function buildSwatches(container, initialId) {
+    container.innerHTML = "";
+    (state.meta?.grounds || []).forEach((g) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "swatch" + (g.id === "off" ? " checker-sw" : "");
+      btn.dataset.id = g.id;
+      btn.title = g.id === "photo" ? "Same as image background" : g.name;
+      if (g.id === "photo") btn.style.background = "linear-gradient(135deg,#1e293b 50%,#475569 50%)";
+      else if (g.id !== "off") btn.style.background = `radial-gradient(farthest-corner at 50% 36%, ${g.inner}, ${g.outer})`;
+      btn.addEventListener("click", () => { applyGround(g.id); savePrefs(); });
+      container.appendChild(btn);
+    });
+    applyGround(initialId || "photo");
+  }
+
+  // ---- Live Overlay Drawing (exact normalized coordinates from Stand + NatuPyCoupler) ----
+  function clearAiOverlay() {
+    const ov = $("aiOverlayCanvas");
+    ov.getContext("2d").clearRect(0, 0, ov.width, ov.height);
+  }
+
+  function turboCss(t, alpha) {
+    t = Math.max(0, Math.min(1, t));
+    const stops = [
+      [38, 42, 118], [38, 130, 210], [32, 198, 170],
+      [185, 224, 58], [245, 130, 32], [210, 32, 32],
+    ];
+    const scaled = t * (stops.length - 1);
+    const i = Math.min(stops.length - 2, Math.floor(scaled));
+    const f = scaled - i;
+    const r = Math.round(stops[i][0] + (stops[i + 1][0] - stops[i][0]) * f);
+    const g = Math.round(stops[i][1] + (stops[i + 1][1] - stops[i][1]) * f);
+    const b = Math.round(stops[i][2] + (stops[i + 1][2] - stops[i][2]) * f);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  function drawAiOverlay() {
+    $("madeBadge").style.display = $("chkMadeAi").checked ? "block" : "none";
+    const ov = $("aiOverlayCanvas");
+    const stageRect = $("aiStage").getBoundingClientRect();
+    if (!stageRect.width || !stageRect.height) return;
+    if (ov.width !== Math.round(stageRect.width) || ov.height !== Math.round(stageRect.height)) {
+      ov.width = Math.round(stageRect.width);
+      ov.height = Math.round(stageRect.height);
+    }
+    const ctx = ov.getContext("2d");
+    ctx.clearRect(0, 0, ov.width, ov.height);
+    if (!state.paAvatar || state.cleanView) return;
+    const o = state.paLastOverlay;
+    const sr = $("paHost").shadowRoot;
+    const target = sr ? sr.querySelector("canvas") : null;
+    if (!o || !target) return;
+
+    const r = target.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const ox = r.left - stageRect.left;
+    const oy = r.top - stageRect.top;
+    const map = (pt) => [ox + pt[0] * r.width, oy + pt[1] * r.height];
+
+    const physOn = $("enablePhysicsChk").checked && $("adultChk").checked;
+    const enableL = $("chkLeft").checked;
+    const enableR = $("chkRight").checked;
+    const names = state.meta?.point_order || ["T1","T2","U1","U2","U3","U4","U5","M1","M2","M3","M4","M5","N1","N2","N3","N4","N5","B2","B3"];
+    const n3Idx = names.indexOf("N3");
+    const maxMm = Math.max(8, state.paPeak2d || 20);
+
+    if (physOn && $("chkHeatmap").checked) {
+      const rad = Math.max(18, o.box[2] * r.width * 0.24);
+      for (const [en, pts, mags] of [[enableL, o.ptsL, o.magL], [enableR, o.ptsR, o.magR]]) {
+        if (!en) continue;
+        for (let i = 0; i < pts.length; i++) {
+          const norm = Math.min(1, mags[i] / maxMm);
+          if (norm < 0.05) continue;
+          const [px, py] = map(pts[i]);
+          const grad = ctx.createRadialGradient(px, py, 0, px, py, rad);
+          grad.addColorStop(0, turboCss(norm, Math.min(0.46, norm * 0.55)));
+          grad.addColorStop(1, turboCss(norm, 0));
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+    }
+
+    if ($("chkSkeleton").checked && o.joints) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(56, 189, 248, 0.88)";
+      ctx.lineWidth = 2.2;
+      for (const [a, b] of POSE_BONE_PAIRS) {
+        const pa = o.joints[a], pb = o.joints[b];
+        if (!pa || !pb) continue;
+        const [ax, ay] = map(pa), [bx, by] = map(pb);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+      }
+      for (const [idxStr, pt] of Object.entries(o.joints)) {
+        const idx = Number(idxStr);
+        const [jx, jy] = map(pt);
+        ctx.beginPath(); ctx.arc(jx, jy, (idx === 11 || idx === 12) ? 4.8 : 3.4, 0, Math.PI * 2);
+        ctx.fillStyle = (idx === 11 || idx === 12) ? "#f97316" : "#38bdf8";
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    if (($("chkGuides").checked || state.adjustMode) && o.box) {
+      const [bx, by] = map([o.box[0], o.box[1]]);
+      const bw = o.box[2] * r.width, bh = o.box[3] * r.height;
+      ctx.save();
+      ctx.strokeStyle = state.adjustMode ? "rgba(56, 189, 248, 0.92)" : "rgba(56, 189, 248, 0.55)";
+      ctx.lineWidth = state.adjustMode ? 1.8 : 1.2; ctx.setLineDash([5, 5]);
+      ctx.strokeRect(bx, by, bw, bh);
+      ctx.beginPath(); ctx.moveTo(bx + bw * 0.5, by - 12); ctx.lineTo(bx + bw * 0.5, by + bh + 12); ctx.stroke();
+      ctx.setLineDash([]);
+      if (state.adjustMode) {
+        // Center crosshair
+        ctx.fillStyle = "rgba(56, 189, 248, 0.95)";
+        ctx.beginPath(); ctx.arc(bx + bw * 0.5, by + bh * 0.5, 4.5, 0, Math.PI * 2); ctx.fill();
+        // Bottom-right resize handle
+        ctx.fillStyle = "#38bdf8"; ctx.strokeStyle = "#08101e"; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(bx + bw, by + bh, 7, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    if (physOn && ($("chkPoints").checked || $("chkArrow").checked || $("chkLabels").checked)) {
+      ctx.font = "10.5px Inter, system-ui, sans-serif";
+      for (const [en, rests, pts] of [[enableL, o.restL, o.ptsL], [enableR, o.restR, o.ptsR]]) {
+        if (!en) continue;
+        for (let i = 0; i < pts.length; i++) {
+          const isN3 = i === n3Idx;
+          const [rx, ry] = map(rests[i]);
+          const [px, py] = map(pts[i]);
+          if ($("chkArrow").checked && isN3) {
+            ctx.strokeStyle = "#fbbf24"; ctx.lineWidth = 2.6;
+            ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(px, py); ctx.stroke();
+          }
+          if ($("chkPoints").checked) {
+            ctx.beginPath(); ctx.arc(px, py, isN3 ? 5.2 : 2.8, 0, Math.PI * 2);
+            ctx.fillStyle = isN3 ? "#f97316" : "#ffffff"; ctx.fill();
+            ctx.lineWidth = isN3 ? 1.8 : 1; ctx.strokeStyle = isN3 ? "#ffffff" : "#0f172a"; ctx.stroke();
+          }
+          if ($("chkLabels").checked) {
+            ctx.fillStyle = "#f1f5f9";
+            ctx.fillText(names[i] || "", px + 5, py - 4);
+          }
+        }
+      }
+    }
+  }
+
+  // ---- Telemetry Charts ----
+  function drawSparkFromArrays(lArr, rArr, liveHighlight) {
+    const c = $("sparkCanvas"), ctx = c.getContext("2d"), w = c.width, h = c.height;
+    ctx.clearRect(0, 0, w, h);
+    if (!lArr.length) return;
+    const amp = Math.max(2, ...lArr.map(Math.abs), ...rArr.map(Math.abs)) * 1.2;
+    $("sparkAmp").textContent = `±${amp.toFixed(1)} mm`;
+    const mid = h * 0.5;
+    ctx.strokeStyle = "#1f2e4d"; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(0, mid); ctx.lineTo(w, mid); ctx.stroke();
+    const plot = (arr, col) => {
+      ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.beginPath();
+      arr.forEach((v, i) => {
+        const x = 6 + (w - 12) * i / Math.max(1, arr.length - 1);
+        const y = mid - (v / amp) * (h * 0.42);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+    };
+    plot(rArr, "rgba(167, 139, 250, 0.78)");
+    plot(lArr, liveHighlight ? "#f97316" : "#38bdf8");
+    const xi = 6 + (w - 12);
+    const yi = mid - (lArr[lArr.length - 1] / amp) * (h * 0.42);
+    ctx.fillStyle = "#f97316"; ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(xi, yi, 4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+
+  function drawOrbitFromArrays(xs, ys, zs) {
+    const c = $("orbitCanvas"), ctx = c.getContext("2d"), w = c.width, h = c.height;
+    ctx.clearRect(0, 0, w, h);
+    if (!xs.length) return;
+    const amp = Math.max(2, ...xs.map(Math.abs), ...ys.map(Math.abs), ...zs.map(Math.abs)) * 1.25;
+    $("orbitRange").textContent = `±${amp.toFixed(1)} mm`;
+    const drawLoop = (cx, cy, r, hArr, vArr, col, label) => {
+      ctx.strokeStyle = "#1f2e4d"; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
+      ctx.strokeStyle = col; ctx.lineWidth = 1.8; ctx.beginPath();
+      hArr.forEach((hv, i) => {
+        const px = cx + (hv / amp) * r * 0.92, py = cy - (vArr[i] / amp) * r * 0.92;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+      const idx = hArr.length - 1;
+      ctx.fillStyle = "#f97316"; ctx.strokeStyle = "#fff"; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(cx + (hArr[idx] / amp) * r * 0.92, cy - (vArr[idx] / amp) * r * 0.92, 3.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#8ea3c7"; ctx.font = "9.5px Inter, sans-serif";
+      ctx.fillText(label, cx - r + 2, 11);
+    };
+    const r = Math.min(w * 0.21, h * 0.37);
+    drawLoop(w * 0.26, h * 0.56, r, xs, ys, "#38bdf8", "Front x-y");
+    drawLoop(w * 0.74, h * 0.56, r, zs, ys, "#a78bfa", "Side z-y");
+  }
+
+  function pushLiveWorkerTelemetry(t) {
+    state.paLastWorkerTelem = performance.now();
+    state.paHistL.push(t.leftN3Mm);
+    state.paHistR.push(t.rightN3Mm);
+    if (state.paHistL.length > LIVE_HIST) state.paHistL.shift();
+    if (state.paHistR.length > LIVE_HIST) state.paHistR.shift();
+    const p3 = Math.hypot(t.leftN3Mm[0], t.leftN3Mm[1], t.leftN3Mm[2]);
+    state.paPeak2d = Math.max(state.paPeak2d * 0.992, t.peakMm);
+    state.paPeak3d = Math.max(state.paPeak3d * 0.992, p3);
+    if (t.overlay) state.paLastOverlay = t.overlay;
+
+    const ly = t.leftN3Mm[1], ry = t.rightN3Mm[1];
+    const ys = state.paHistL.map((v) => v[1]);
+    const range = Math.max(...ys) - Math.min(...ys);
+    $("mLeftY").textContent = `${ly >= 0 ? "+" : ""}${ly.toFixed(2)} mm`;
+    $("mRightY").textContent = `${ry >= 0 ? "+" : ""}${ry.toFixed(2)} mm`;
+    $("mRange").textContent = `${range.toFixed(2)} mm`;
+    $("mPeak").textContent = `${state.paPeak2d.toFixed(1)} / ${state.paPeak3d.toFixed(1)}`;
+    $("cbMax").textContent = `${Math.max(8, Math.ceil(state.paPeak2d / 5) * 5)} mm`;
+    $("paTelemSrc").textContent = `5-DOF live (${t.peakMm.toFixed(1)} mm)`;
+    $("rendererChip").textContent = `AI + NatuPy ${t.volume} mL · ${t.peakMm.toFixed(1)} mm`;
+    drawSparkFromArrays(ys, state.paHistR.map((v) => v[1]), !!state.paAvatar?.speaking);
+    drawOrbitFromArrays(state.paHistL.map((v) => v[0]), ys, state.paHistL.map((v) => v[2]));
+    drawAiOverlay();
+  }
+
+  async function refreshBenchmark() {
+    refreshBridgeConfig();
+    if (!$("adultChk").checked) return;
+    try {
+      const res = await fetch("/api/simulate", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          adult: true,
+          volume: parseFloat($("volumeSel").value),
+          condition: state.condition,
+          motion: $("motionSel").value,
+          softness: parseFloat($("softness").value),
+          damping: parseFloat($("damping").value),
+          frames: 24,
+        }),
+      });
+      if (!res.ok) return;
+      const sim = await res.json();
+      const bm = sim.stats?.benchmark, badge = $("benchRole"), body = $("benchBody");
+      if (!bm) {
+        badge.textContent = "no ref"; badge.className = "bench-badge";
+        body.textContent = "No FEM reference row in validation/results.csv for this motion profile.";
+        return;
+      }
+      badge.textContent = bm.fem_quality === "ok" ? bm.role : `${bm.role} · doubtful*`;
+      badge.className = "bench-badge" + (bm.fem_quality === "ok" ? "" : " warn");
+      const errPct = ((bm.model_tip_range_mm - bm.fem_tip_range_mm) / bm.fem_tip_range_mm * 100);
+      body.innerHTML =
+        `FEM tip range: <b>${bm.fem_tip_range_mm.toFixed(1)} mm</b> → Model: <b>${bm.model_tip_range_mm.toFixed(1)} mm</b> (${errPct >= 0 ? "+" : ""}${errPct.toFixed(1)}%)<br/>` +
+        `19-point RMSE: <b>${bm.rmse_19_points_mm.toFixed(2)} mm</b>` +
+        (bm.fem_quality !== "ok" ? `<br/><span style="color:#fbbf24;">*FEM run flagged doubtful in validation/results.csv.</span>` : "");
+    } catch {}
+  }
+  function scheduleBenchmark() { clearTimeout(state.simDebounce); state.simDebounce = setTimeout(refreshBenchmark, 180); }
+
+  // ---- Pocket Avatar Engine ----
+  function refreshPaLoadLabel() {
+    $("paLoadCharName").textContent = $("paCharSel").selectedOptions?.[0]?.textContent || "Mara";
+  }
+
+  let _paModPromise = null;
+  function ensurePocketAvatarModule() {
+    if (state.paMod) return Promise.resolve(state.paMod);
+    if (_paModPromise) return _paModPromise;
+    $("paStatus").textContent = "Loading Pocket Avatar engine...";
+    _paModPromise = import("/pocket-avatar/pocket-avatar.js").then((mod) => {
+      state.paMod = mod;
+      const cs = $("paCharSel"); cs.innerHTML = "";
+      mod.characters.filter((c) => ADULT_CHARS.includes(c.id)).forEach((c) => cs.appendChild(new Option(c.name, c.id)));
+      cs.value = "mara";
+      cs.addEventListener("change", refreshPaLoadLabel);
+      refreshPaLoadLabel();
+
+      const ls = $("paLangSel"); ls.innerHTML = "";
+      Object.entries(mod.languages).forEach(([code, info]) => ls.appendChild(new Option(`${info.name} (${info.own})`, code)));
+      ls.value = "en";
+      populatePaVoices();
+      ls.addEventListener("change", populatePaVoices);
+      if (!state.paAvatar) $("paStatus").textContent = "Engine ready · click Load Character or Upload Your Photo";
+      return mod;
+    }).catch((err) => { _paModPromise = null; throw err; });
+    return _paModPromise;
+  }
+
+  function populatePaVoices() {
+    if (!state.paMod) return;
+    const lang = $("paLangSel").value;
+    const vs = $("paVoiceSel"), v2 = $("paVoice2Sel");
+    vs.innerHTML = ""; v2.innerHTML = '<option value="">None</option>';
+    state.paMod.voices.filter((v) => v.language === lang).forEach((v) => {
+      vs.appendChild(new Option(`${v.name} (${v.id})`, v.id));
+      v2.appendChild(new Option(`${v.name} (${v.id})`, v.id));
+    });
+    updateVoiceChip();
+  }
+
+  function selectedPaVoice() {
+    const v1 = $("paVoiceSel").value, v2 = $("paVoice2Sel").value, mix = parseFloat($("paMixRange").value);
+    if (!v2 || v2 === v1 || mix <= 0) return v1;
+    return `${v1}+${v2}@${mix.toFixed(2)}`;
+  }
+
+  function setPaButtons(loaded) {
+    ["paDestroyBtn", "speakBtn", "audioBtn", "stopBtn", "micChatBtn", "paFilmBtn", "paSampleBtn", "paTalkBtn", "autoAlignBtn", "adjustRigBtn", "adjustRigSideBtn", "resetRigBtn"].forEach((id) => {
+      $(id).disabled = !loaded;
+    });
+    if (!loaded) {
+      $("paEndTalkBtn").disabled = true;
+      $("micChatBtn").textContent = "Mic Chat";
+      setAdjustMode(false);
+    }
+    updateVoiceChip();
+  }
+
+  function applyRigCalibration(offsetX, offsetY, rigScale, spreadX, label = "Manual") {
+    const ox = Math.max(-0.35, Math.min(0.35, offsetX));
+    const oy = Math.max(-0.35, Math.min(0.45, offsetY));
+    const rs = Math.max(0.55, Math.min(1.80, rigScale));
+    const sx = Math.max(0.65, Math.min(1.50, spreadX));
+    $("offX").value = ox.toFixed(3); $("offXVal").textContent = ox.toFixed(2);
+    $("offY").value = oy.toFixed(3); $("offYVal").textContent = oy.toFixed(2);
+    $("rigScale").value = rs.toFixed(2); $("rigScaleVal").textContent = `${rs.toFixed(2)}×`;
+    $("spreadX").value = sx.toFixed(2); $("spreadXVal").textContent = `${sx.toFixed(2)}×`;
+    $("rigCalStatus").textContent = label;
+    state.paAvatar?.tuneNatuPy({ offsetX: ox, offsetY: oy, rigScale: rs, spreadX: sx });
+    drawAiOverlay();
+  }
+
+  function setAdjustMode(on) {
+    state.adjustMode = !!on && !!state.paAvatar;
+    $("aiOverlayCanvas").classList.toggle("adjusting", state.adjustMode);
+    $("adjustRigBtn").classList.toggle("active", state.adjustMode);
+    $("adjustRigSideBtn").classList.toggle("active", state.adjustMode);
+    $("adjustRigBtn").textContent = state.adjustMode ? "Done Adjusting" : "Adjust Rig";
+    $("adjustRigSideBtn").textContent = state.adjustMode ? "Done" : "Drag";
+    if (state.adjustMode && state.cleanView) toggleCleanView();
+    drawAiOverlay();
+  }
+
+  // Lightweight local MediaPipe PoseLandmarker Lite (5.5 MB, served from /models/)
+  let _mpVision = null, _mpPose = null, _mpPoseDelegate = null;
+  async function ensurePoseLandmarker() {
+    if (_mpPose) return _mpPose;
+    const mp = await import("/mediapipe/vision_bundle.mjs");
+    if (!_mpVision) _mpVision = await mp.FilesetResolver.forVisionTasks("/mediapipe/wasm");
+    for (const delegate of ["GPU", "CPU"]) {
+      try {
+        _mpPose = await mp.PoseLandmarker.createFromOptions(_mpVision, {
+          baseOptions: { modelAssetPath: "/models/pose_landmarker_lite.task", delegate },
+          runningMode: "IMAGE", numPoses: 1,
+        });
+        _mpPoseDelegate = delegate;
+        return _mpPose;
+      } catch (e) { console.warn(`PoseLandmarker ${delegate} failed:`, e); }
+    }
+    throw new Error("Could not initialize local PoseLandmarker Lite.");
+  }
+
+  async function autoAlignWithLitePose(silent = false) {
+    const sr = $("paHost").shadowRoot;
+    const target = sr ? sr.querySelector("canvas") : null;
+    if (!target || !target.width || !target.height) {
+      if (!silent) toast("Load an avatar first.", true);
+      return;
+    }
+    $("autoAlignBtn").disabled = true;
+    $("rigCalStatus").textContent = "Detecting pose...";
+    try {
+      // Copy live canvas onto a small opaque frame (PoseLandmarker prefers non-transparent RGB)
+      const tmp = document.createElement("canvas");
+      const maxD = 512;
+      const k = Math.min(1, maxD / Math.max(target.width, target.height));
+      tmp.width = Math.max(64, Math.round(target.width * k));
+      tmp.height = Math.max(64, Math.round(target.height * k));
+      const tg = tmp.getContext("2d");
+      tg.fillStyle = "#111827";
+      tg.fillRect(0, 0, tmp.width, tmp.height);
+      tg.drawImage(target, 0, 0, tmp.width, tmp.height);
+
+      const pose = await ensurePoseLandmarker();
+      const res = pose.detect(tmp);
+      const lm = res.landmarks?.[0];
+      res.close?.();
+      if (!lm || lm.length < 25) {
+        $("rigCalStatus").textContent = "No pose found (manual)";
+        if (!silent) toast("Lite Pose didn't detect full torso — use Drag / sliders to align.");
+        return;
+      }
+      const sl = lm[11], srPt = lm[12], hl = lm[23], hr = lm[24];
+      if ((sl.visibility ?? 0) < 0.45 || (srPt.visibility ?? 0) < 0.45) {
+        $("rigCalStatus").textContent = "Shoulders unclear (manual)";
+        return;
+      }
+      const detMidX = (sl.x + srPt.x) * 0.5;
+      const detMidY = (sl.y + srPt.y) * 0.5;
+      const detSw = Math.hypot(sl.x - srPt.x, sl.y - srPt.y);
+      const hasHips = (hl.visibility ?? 0) > 0.45 && (hr.visibility ?? 0) > 0.45;
+      let detApexY = detMidY + 0.36 * detSw;
+      if (hasHips) {
+        const hipMidY = (hl.y + hr.y) * 0.5;
+        const torsoH = hipMidY - detMidY;
+        if (torsoH > detSw * 0.65) detApexY = detMidY + torsoH * 0.30;
+      }
+
+      // Convert detected chest target relative to Stand's live shoulder midpoint/width (0..1 space)
+      const lj = state.paLastOverlay?.joints;
+      if (lj && lj[11] && lj[12]) {
+        const sMidX = (lj[11][0] + lj[12][0]) * 0.5;
+        const sMidY = (lj[11][1] + lj[12][1]) * 0.5;
+        const sW = Math.max(0.05, Math.hypot(lj[11][0] - lj[12][0], lj[11][1] - lj[12][1]));
+        const ox = (detMidX - sMidX) / sW;
+        const oy = (detApexY - sMidY) / sW - 0.38;
+        const rs = detSw / sW;
+        applyRigCalibration(ox, oy, rs, parseFloat($("spreadX").value), `Auto (${_mpPoseDelegate}, ${Math.round(detSw * target.width)} px)`);
+      } else {
+        applyRigCalibration(0, 0, 1.0, 1.0, `Auto (${_mpPoseDelegate})`);
+      }
+      if (!silent) toast(`Chest rig auto-aligned with PoseLandmarker Lite (${_mpPoseDelegate})!`);
+    } catch (err) {
+      $("rigCalStatus").textContent = "Auto failed (manual)";
+      if (!silent) toast(`Auto-align failed: ${err.message}`, true);
+    } finally {
+      $("autoAlignBtn").disabled = !state.paAvatar;
+    }
+  }
+
+  async function syncPaNatuPy() {
+    if (!state.paAvatar) return;
+    if (!$("enablePhysicsChk").checked || !$("adultChk").checked) {
+      await state.paAvatar.setNatuPy(null);
+      state.paLastOverlay = null;
+      clearAiOverlay();
+      $("mLeftY").textContent = "+0.0 mm";
+      $("mRightY").textContent = "+0.0 mm";
+      $("mRange").textContent = "0.0 mm";
+      $("mPeak").textContent = "0.0 / 0.0";
+      $("paTelemSrc").textContent = "Physics off";
+      return;
+    }
+    try {
+      await state.paAvatar.setNatuPy({
+        volume: parseFloat($("volumeSel").value),
+        condition: state.condition,
+        adult: true,
+        softness: parseFloat($("softness").value),
+        damping: parseFloat($("damping").value),
+        gain: parseFloat($("gain").value),
+        speechGain: parseFloat($("speechGain").value),
+        motion: $("motionSel").value,
+        bodyGain: parseFloat($("bodyGain").value),
+        offsetX: parseFloat($("offX").value),
+        offsetY: parseFloat($("offY").value),
+        rigScale: parseFloat($("rigScale").value),
+        spreadX: parseFloat($("spreadX").value),
+        dataUrl: "/natupy-data/",
+      });
+      $("paTelemSrc").textContent = "5-DOF live";
+    } catch (err) {
+      toast(err.message, true);
+      $("paTelemSrc").textContent = "Error";
+    }
+  }
+
+  async function mountPocketAvatar(photoFile = null) {
+    try {
+      const mod = await ensurePocketAvatarModule();
+      const why = await mod.missing(false);
+      if (why) throw new Error(`Browser unsupported (${why}). Use latest Chrome, Edge, or Safari.`);
+      $("paPlaceholder").style.display = "none";
+      $("paHost").style.display = "flex";
+      $("paProgWrap").style.display = "block";
+      $("paProgBar").style.width = "10%";
+      setStatus("Loading AI Avatar...", "busy");
+
+      const show = $("paShowSel").value || "half";
+      const voice = selectedPaVoice() || undefined;
+      const processor = $("paCpuChk").checked;
+      let changeOpts;
+      state.inpaintedBgUrl = null;
+      if (photoFile) {
+        changeOpts = { photo: photoFile, show, voice };
+        state.paLoadedSource = `${photoFile.name || "photo"} (${show})`;
+        const reader = new FileReader();
+        reader.onload = () => {
+          state.sourcePhotoDataUrl = reader.result;
+          state.sourcePhotoUrl = reader.result;
+          applyGround("photo");
+          buildInpaintedBgForPhoto(reader.result);
+        };
+        reader.readAsDataURL(photoFile);
+      } else {
+        const character = $("paCharSel").value || "mara";
+        changeOpts = { character, show, voice };
+        state.paLoadedSource = `${character} (${show})`;
+        state.sourcePhotoDataUrl = null;
+        const ch = mod.characters.find((c) => c.id === character);
+        state.sourcePhotoUrl = ch?.picture || null;
+        updatePhotoBgElements();
+      }
+      if (show === "bust") {
+        toast("Note: Headshot (bust) crops out the torso — switch Framing to Half body or Full body for NatuPy chest physics!", true);
+      }
+      if (state.paAvatar) {
+        await state.paAvatar.change(changeOpts);
+      } else {
+        state.paAvatar = await mod.createAvatar($("paHost"), {
+          ...changeOpts, clear: true, credit: true, label: true, processor,
+          progress: (what, share) => {
+            const pct = Math.round(share * 100);
+            $("paProgWrap").style.display = share < 1 ? "block" : "none";
+            $("paProgBar").style.width = `${pct}%`;
+            $("paStatus").textContent = what === "voice"
+              ? `Downloading voice model... ${pct}%`
+              : `Loading ${what}... ${pct}%`;
+          },
+        });
+      }
+      state.paHistL = []; state.paHistR = []; state.paPeak2d = 0; state.paPeak3d = 0;
+      state.paLastWorkerTelem = 0; state.paLastOverlay = null;
+      applyRigCalibration(0, 0, 1.0, 1.0, "Auto (shoulders)");
+      state.paAvatar.onNatuPy = (t) => pushLiveWorkerTelemetry(t);
+      await syncPaNatuPy();
+      await state.paAvatar.appear?.();
+      updatePhotoBgElements();
+      $("paProgWrap").style.display = "none";
+      $("paStatus").textContent = show === "bust"
+        ? `Live: ${state.paLoadedSource} · switch to Half/Full body for NatuPy physics`
+        : `Live: ${state.paLoadedSource} · NatuPy ${$("volumeSel").value} mL / ${state.condition}`;
+      $("rendererChip").textContent = show === "bust" ? "AI Neural (no torso in bust)" : `AI + NatuPy ${$("volumeSel").value} mL`;
+      $("rendererChip").className = "hint-chip right ai";
+      $("telemBadgeL").style.display = "inline-block";
+      setPaButtons(true);
+      setStatus(`AI live · ${state.paLoadedSource}`, "ok");
+      if (show !== "bust" && $("enablePhysicsChk").checked) {
+        setTimeout(() => {
+          if (state.paAvatar && state.paLastWorkerTelem === 0) {
+            $("paTelemSrc").textContent = "No body mesh";
+            toast("No body physics telemetry received — make sure Framing is Half or Full body and Reload.", true);
+          } else if (state.paAvatar) {
+            autoAlignWithLitePose(true);
+          }
+        }, 1200);
+      }
+    } catch (err) {
+      $("paProgWrap").style.display = "none";
+      $("paStatus").textContent = `Error: ${err.message}`;
+      if (!state.paAvatar) { $("paPlaceholder").style.display = "block"; $("paHost").style.display = "none"; }
+      setStatus("Error", "err");
+      toast(err.message, true);
+    }
+  }
+
+  async function exportCsv(side, btn) {
+    const oldText = btn.textContent; btn.disabled = true; btn.textContent = "Working...";
+    try {
+      const res = await fetch("/api/export_csv", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          adult: $("adultChk").checked,
+          volume: parseFloat($("volumeSel").value),
+          condition: state.condition,
+          motion: $("motionSel").value,
+          softness: parseFloat($("softness").value),
+          damping: parseFloat($("damping").value),
+          side,
+        }),
+      });
+      if (!res.ok) { const e = await res.json().catch(() => ({ error: "Export failed" })); throw new Error(e.error); }
+      const blob = await res.blob();
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = `pocket_natupy_${$("volumeSel").value}_${state.condition}_${side}.csv`;
+      a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast(`Downloaded ${a.download}`);
+    } catch (err) { toast(err.message, true); }
+    finally { btn.disabled = false; btn.textContent = oldText; }
+  }
+
+  // ---- Wire Controls ----
+  $("paLoadBtn").addEventListener("click", () => mountPocketAvatar(null));
+  $("paApplyBtn").addEventListener("click", () => mountPocketAvatar(null));
+  $("paUploadBtn").addEventListener("click", () => $("imageInput").click());
+  const dz = $("dropzone");
+  dz.addEventListener("click", () => $("imageInput").click());
+  dz.addEventListener("dragover", (e) => { e.preventDefault(); dz.classList.add("drag"); });
+  dz.addEventListener("dragleave", () => dz.classList.remove("drag"));
+  dz.addEventListener("drop", (e) => { e.preventDefault(); dz.classList.remove("drag"); if (e.dataTransfer.files[0]) mountPocketAvatar(e.dataTransfer.files[0]); });
+  $("imageInput").addEventListener("change", (e) => { if (e.target.files[0]) mountPocketAvatar(e.target.files[0]); });
+
+  $("paDestroyBtn").addEventListener("click", () => {
+    state.paTalk?.stop(); state.paTalk = null;
+    state.paAvatar?.destroy(); state.paAvatar = null; state.paLoadedSource = "";
+    state.paLastOverlay = null; clearAiOverlay();
+    $("paHost").style.display = "none"; $("paPlaceholder").style.display = "block";
+    $("paStatus").textContent = "Unloaded · click Load Character or Upload Your Photo";
+    $("paTelemSrc").textContent = "Ready";
+    $("rendererChip").textContent = "AI Avatar (not loaded)";
+    $("rendererChip").className = "hint-chip right";
+    $("telemBadgeL").style.display = "none";
+    setPaButtons(false);
+    setStatus("Engine ready", "ok");
+  });
+
+  const toggleCleanView = () => {
+    state.cleanView = !state.cleanView;
+    $("aiCleanBtn").classList.toggle("active", state.cleanView);
+    $("aiCleanBtn").textContent = state.cleanView ? "Show Overlays" : "Clean View";
+    drawAiOverlay();
+  };
+  $("aiCleanBtn").addEventListener("click", toggleCleanView);
+  $("adjustRigBtn").addEventListener("click", () => setAdjustMode(!state.adjustMode));
+  $("adjustRigSideBtn").addEventListener("click", () => setAdjustMode(!state.adjustMode));
+  $("autoAlignBtn").addEventListener("click", () => autoAlignWithLitePose(false));
+  $("resetRigBtn").addEventListener("click", () => applyRigCalibration(0, 0, 1.0, 1.0, "Default (shoulders)"));
+
+  for (const [id, lbl, fmt] of [
+    ["offX", "offXVal", (v) => v.toFixed(2)],
+    ["offY", "offYVal", (v) => v.toFixed(2)],
+    ["rigScale", "rigScaleVal", (v) => `${v.toFixed(2)}×`],
+    ["spreadX", "spreadXVal", (v) => `${v.toFixed(2)}×`],
+  ]) {
+    $(id).addEventListener("input", () => {
+      $(lbl).textContent = fmt(parseFloat($(id).value));
+      applyRigCalibration(
+        parseFloat($("offX").value),
+        parseFloat($("offY").value),
+        parseFloat($("rigScale").value),
+        parseFloat($("spreadX").value),
+        "Manual"
+      );
+    });
+  }
+
+  // Interactive drag-to-position & corner-handle / scroll-to-resize on live AI avatar
+  const ovEl = $("aiOverlayCanvas");
+  const getBoxMetrics = () => {
+    const o = state.paLastOverlay;
+    const sr = $("paHost").shadowRoot;
+    const target = sr ? sr.querySelector("canvas") : null;
+    if (!o || !target || !o.box) return null;
+    const stR = $("aiStage").getBoundingClientRect();
+    const tR = target.getBoundingClientRect();
+    const bx = (tR.left - stR.left) + o.box[0] * tR.width;
+    const by = (tR.top - stR.top) + o.box[1] * tR.height;
+    const bw = o.box[2] * tR.width;
+    const bh = o.box[3] * tR.height;
+    const lj = o.joints;
+    const sWpx = (lj && lj[11] && lj[12])
+      ? Math.max(40, Math.hypot(lj[11][0] - lj[12][0], lj[11][1] - lj[12][1]) * tR.width)
+      : Math.max(60, bw / 0.92);
+    return { bx, by, bw, bh, sWpx, stR };
+  };
+  ovEl.addEventListener("pointerdown", (ev) => {
+    if (!state.adjustMode || !state.paAvatar) return;
+    const m = getBoxMetrics(); if (!m) return;
+    const x = ev.clientX - m.stR.left, y = ev.clientY - m.stR.top;
+    const nearHandle = Math.hypot(x - (m.bx + m.bw), y - (m.by + m.bh)) < 20;
+    state.dragMode = nearHandle ? "scale" : "move";
+    state.dragStart = {
+      x, y,
+      ox: parseFloat($("offX").value),
+      oy: parseFloat($("offY").value),
+      rs: parseFloat($("rigScale").value),
+      sWpx: m.sWpx,
+      cx: m.bx + m.bw * 0.5,
+      cy: m.by + m.bh * 0.5,
+    };
+    ovEl.setPointerCapture(ev.pointerId);
+  });
+  ovEl.addEventListener("pointermove", (ev) => {
+    if (!state.dragMode || !state.dragStart) return;
+    const stR = $("aiStage").getBoundingClientRect();
+    const x = ev.clientX - stR.left, y = ev.clientY - stR.top;
+    const d = state.dragStart;
+    if (state.dragMode === "move") {
+      applyRigCalibration(d.ox + (x - d.x) / d.sWpx, d.oy + (y - d.y) / d.sWpx, d.rs, parseFloat($("spreadX").value), "Manual");
+    } else {
+      const dist0 = Math.max(12, Math.hypot(d.x - d.cx, d.y - d.cy));
+      const dist1 = Math.max(12, Math.hypot(x - d.cx, y - d.cy));
+      applyRigCalibration(d.ox, d.oy, d.rs * (dist1 / dist0), parseFloat($("spreadX").value), "Manual");
+    }
+  });
+  ovEl.addEventListener("pointerup", () => { state.dragMode = null; state.dragStart = null; });
+  ovEl.addEventListener("wheel", (ev) => {
+    if (!state.adjustMode || !state.paAvatar) return;
+    ev.preventDefault();
+    const cur = parseFloat($("rigScale").value);
+    applyRigCalibration(parseFloat($("offX").value), parseFloat($("offY").value), cur * (ev.deltaY < 0 ? 1.05 : 0.95), parseFloat($("spreadX").value), "Manual");
+  }, { passive: false });
+  ovEl.addEventListener("dblclick", () => {
+    if (!state.adjustMode || !state.paAvatar) return;
+    autoAlignWithLitePose(false);
+  });
+  window.addEventListener("keydown", (e) => {
+    if (["INPUT", "TEXTAREA", "SELECT"].includes(document.activeElement?.tagName || "")) return;
+    if (e.key.toLowerCase() === "c") toggleCleanView();
+  });
+  window.addEventListener("resize", () => { drawAiOverlay(); updatePhotoBgElements(); });
+
+  for (const [id, lbl, fmt, key] of [
+    ["softness", "softVal", (v) => v.toFixed(2), "softness"],
+    ["damping", "dampVal", (v) => v.toFixed(2), "damping"],
+    ["gain", "gainVal", (v) => `${v.toFixed(2)}×`, "gain"],
+    ["bodyGain", "bodyGainVal", (v) => `${v.toFixed(2)}×`, "bodyGain"],
+    ["speechGain", "speechGainVal", (v) => `${v.toFixed(2)}×`, "speechGain"],
+  ]) {
+    $(id).addEventListener("input", () => {
+      const val = parseFloat($(id).value);
+      $(lbl).textContent = fmt(val);
+      state.paAvatar?.tuneNatuPy({ [key]: val });
+      savePrefs();
+      if (id === "softness" || id === "damping") scheduleBenchmark();
+    });
+  }
+
+  $("condButtons").addEventListener("click", (e) => {
+    const btn = e.target.closest("button[data-cond]"); if (!btn) return;
+    state.condition = btn.dataset.cond;
+    document.querySelectorAll("#condButtons button").forEach((b) => b.classList.toggle("active", b === btn));
+    refreshBridgeConfig(); syncPaNatuPy(); scheduleBenchmark(); savePrefs();
+  });
+  $("volumeSel").addEventListener("change", () => { refreshBridgeConfig(); syncPaNatuPy(); scheduleBenchmark(); savePrefs(); });
+  $("motionSel").addEventListener("change", () => {
+    state.paAvatar?.tuneNatuPy({ motion: $("motionSel").value });
+    refreshBridgeConfig(); scheduleBenchmark(); savePrefs();
+  });
+  $("enablePhysicsChk").addEventListener("change", syncPaNatuPy);
+  $("adultChk").addEventListener("change", () => { syncPaNatuPy(); scheduleBenchmark(); });
+
+  ["chkSkeleton","chkHeatmap","chkPoints","chkArrow","chkLabels","chkGuides","chkLeft","chkRight","chkMadeAi"].forEach((id) => {
+    $(id).addEventListener("change", drawAiOverlay);
+  });
+
+  // Voice & Speaking (passes { voice } directly so click user-gesture unlocks AudioContext!)
+  $("testAudioBtn").addEventListener("click", async () => {
+    try {
+      const ac = new AudioContext();
+      await ac.resume();
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(523.25, ac.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(659.25, ac.currentTime + 0.18);
+      gain.gain.setValueAtTime(0.001, ac.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.22, ac.currentTime + 0.04);
+      gain.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.42);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start();
+      osc.stop(ac.currentTime + 0.44);
+      const msg = `Test chime played (AudioContext: ${ac.state}, ${ac.sampleRate} Hz)`;
+      $("paStatus").textContent = msg;
+      toast(msg + " — if you hear no chime, unmute this browser tab or check Windows volume.");
+      setTimeout(() => ac.close().catch(() => {}), 700);
+    } catch (e) {
+      toast(`Web Audio blocked: ${e.message}`, true);
+      $("paStatus").textContent = `Audio blocked: ${e.message}`;
+    }
+  });
+
+  $("speakBtn").addEventListener("click", async () => {
+    const text = $("speakText").value.trim(); if (!text) return;
+    if ($("useBrowserTtsChk").checked) {
+      try {
+        window.speechSynthesis?.cancel();
+        const u = new SpeechSynthesisUtterance(text);
+        u.onstart = () => { $("paStatus").textContent = "Speaking via Browser TTS..."; };
+        u.onend = () => { $("paStatus").textContent = state.paAvatar ? `Live: ${state.paLoadedSource}` : "Engine ready"; };
+        u.onerror = (ev) => { toast(`Browser TTS error: ${ev.error}`, true); };
+        window.speechSynthesis.speak(u);
+      } catch (e) { toast(`Browser TTS failed: ${e.message}`, true); }
+      return;
+    }
+    if (!state.paAvatar) return;
+    const voice = selectedPaVoice() || state.paAvatar.voice;
+    $("speakBtn").disabled = true;
+    try {
+      $("paStatus").textContent = `Preparing voice (${voice})...`;
+      updateVoiceChip();
+      const speakPromise = state.paAvatar.speak(text, { voice });
+      const st = state.paAvatar.audioState;
+      console.log("[PocketNatuPy] speak started:", { voice, audioState: st });
+      $("paStatus").textContent = `Speaking (${voice}, audio: ${st})...`;
+      if (st === "suspended") {
+        toast("AudioContext suspended — click inside the page or check tab mute / autoplay settings.");
+      }
+      await speakPromise;
+      $("paProgWrap").style.display = "none";
+      $("paStatus").textContent = `Done speaking (audio: ${state.paAvatar.audioState}) · Live: ${state.paLoadedSource}`;
+    } catch (e) {
+      console.error("[PocketNatuPy] speak error:", e);
+      $("paProgWrap").style.display = "none";
+      toast(`Speech error: ${e.message}`, true);
+      $("paStatus").textContent = `Speech error: ${e.message}`;
+    } finally {
+      $("speakBtn").disabled = !state.paAvatar && !$("useBrowserTtsChk").checked;
+    }
+  });
+  $("useBrowserTtsChk").addEventListener("change", () => {
+    if ($("useBrowserTtsChk").checked) $("speakBtn").disabled = false;
+    else if (!state.paAvatar) $("speakBtn").disabled = true;
+  });
+  $("stopBtn").addEventListener("click", () => state.paAvatar?.stop());
+  $("audioBtn").addEventListener("click", () => $("audioFile").click());
+  $("audioFile").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f || !state.paAvatar) return;
+    try {
+      $("paStatus").textContent = `Lip-syncing ${f.name} + NatuPy physics...`;
+      await state.paAvatar.play(f);
+      $("paStatus").textContent = `Live: ${state.paLoadedSource}`;
+    } catch (err) { toast(err.message, true); }
+  });
+  $("paVoiceSel").addEventListener("change", updateVoiceChip);
+  $("paVoice2Sel").addEventListener("change", updateVoiceChip);
+  $("paMixRange").addEventListener("input", () => { $("paMixVal").textContent = `${Math.round(parseFloat($("paMixRange").value) * 100)}%`; updateVoiceChip(); });
+  $("paSampleBtn").addEventListener("click", () => {
+    if (!state.paMod) return;
+    const v = state.paMod.voices.find((x) => x.id === $("paVoiceSel").value);
+    if (v?.line) $("speakText").value = v.line;
+  });
+
+  $("micChatBtn").addEventListener("click", () => {
+    if (state.paTalk) $("paEndTalkBtn").click();
+    else $("paTalkBtn").click();
+  });
+  $("paTalkBtn").addEventListener("click", async () => {
+    if (!state.paAvatar || !state.paMod) return;
+    const url = $("paBrainUrl").value.trim(), model = $("paBrainModel").value.trim(), role = $("paRole").value.trim();
+    const box = $("paTranscript");
+    box.innerHTML = '<div style="color:#8ea3c7;">Listening... speak into your mic.</div>';
+    const addLine = (who, text) => {
+      const div = document.createElement("div"); div.innerHTML = `<b>${who}:</b> `;
+      div.appendChild(document.createTextNode(text)); box.appendChild(div); box.scrollTop = box.scrollHeight;
+    };
+    try {
+      $("paTalkBtn").disabled = true; $("paEndTalkBtn").disabled = false; $("micChatBtn").textContent = "End Chat";
+      state.paTalk = await state.paAvatar.converse({
+        brain: state.paMod.openAI({ url, model, name: $("paCharSel").value, role }),
+        heard: (w) => addLine("You", w),
+        said: (w) => addLine("Avatar", w),
+        state: (s) => { $("paStatus").textContent = `Conversation: ${s}`; },
+      });
+    } catch (err) {
+      toast(err.message, true);
+      $("paTalkBtn").disabled = false; $("paEndTalkBtn").disabled = true; $("micChatBtn").textContent = "Mic Chat";
+    }
+  });
+  $("paEndTalkBtn").addEventListener("click", () => {
+    state.paTalk?.stop(); state.paTalk = null;
+    $("paTalkBtn").disabled = false; $("paEndTalkBtn").disabled = true; $("micChatBtn").textContent = "Mic Chat";
+    $("paStatus").textContent = `Live: ${state.paLoadedSource}`;
+  });
+
+  $("paFilmBtn").addEventListener("click", async () => {
+    if (!state.paAvatar) return;
+    const text = $("speakText").value.trim(); if (!text) return;
+    $("paFilmBtn").disabled = true; $("paStatus").textContent = "Rendering MP4...";
+    try {
+      const blob = await state.paAvatar.film(text);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = `pocket_natupy_${$("paCharSel").value}.mp4`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      toast("Downloaded MP4!"); $("paStatus").textContent = `Live: ${state.paLoadedSource}`;
+    } catch (err) { toast(err.message, true); $("paStatus").textContent = "MP4 export error"; }
+    finally { $("paFilmBtn").disabled = false; }
+  });
+  $("expCsvLBtn").addEventListener("click", () => exportCsv("L", $("expCsvLBtn")));
+  $("expCsvRBtn").addEventListener("click", () => exportCsv("R", $("expCsvRBtn")));
+
+  // ---- Bootstrap ----
+  async function init() {
+    state.meta = await (await fetch("/api/meta")).json();
+    const vs = $("volumeSel");
+    state.meta.volumes.forEach((v) => {
+      const opt = new Option(`${v.ml} mL  (${v.mass_g} g · ≈70 ${v.cup_70} / 65 ${v.cup_65})`, String(v.ml));
+      if (v.ml === 400) opt.selected = true;
+      vs.appendChild(opt);
+    });
+    const ms = $("motionSel");
+    state.meta.motions.filter((m) => AI_MOTIONS.has(m.id)).forEach((m) => ms.appendChild(new Option(`${m.label} — ${m.desc}`, m.id)));
+    ms.value = "talking";
+
+    const prefs = loadPrefs();
+    if (prefs) {
+      if (prefs.volume) $("volumeSel").value = prefs.volume;
+      if (prefs.motion && AI_MOTIONS.has(prefs.motion)) $("motionSel").value = prefs.motion;
+      if (prefs.condition) {
+        state.condition = prefs.condition;
+        document.querySelectorAll("#condButtons button").forEach((b) => b.classList.toggle("active", b.dataset.cond === prefs.condition));
+      }
+      for (const [key, id, lbl, fmt] of [
+        ["softness", "softness", "softVal", (v) => Number(v).toFixed(2)],
+        ["damping", "damping", "dampVal", (v) => Number(v).toFixed(2)],
+        ["gain", "gain", "gainVal", (v) => `${Number(v).toFixed(2)}×`],
+        ["bodyGain", "bodyGain", "bodyGainVal", (v) => `${Number(v).toFixed(2)}×`],
+        ["speechGain", "speechGain", "speechGainVal", (v) => `${Number(v).toFixed(2)}×`],
+      ]) {
+        if (prefs[key] != null) { $(id).value = prefs[key]; $(lbl).textContent = fmt(prefs[key]); }
+      }
+    }
+
+    buildSwatches($("sharedSwatches"), prefs?.ground || "night");
+    refreshBenchmark();
+    if (!state.meta.pocket_avatar_available) {
+      $("paLoadBtn").disabled = true; $("paApplyBtn").disabled = true; $("paUploadBtn").disabled = true;
+      $("paStatus").textContent = "pocket-avatar/dist/pocket-avatar.js not found";
+      setStatus("Missing dist", "err");
+      return;
+    }
+    ensurePocketAvatarModule().catch((e) => toast(e.message, true));
+  }
+
+  init().catch((e) => toast(e.message, true));
+})();
+</script>
+</body>
+</html>

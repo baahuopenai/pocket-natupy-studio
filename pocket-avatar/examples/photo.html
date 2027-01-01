@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>It wakes your photo</title>
+    <link rel="stylesheet" href="look.css" />
+  </head>
+  <body>
+    <h1>It wakes your photo</h1>
+    <p>Only your own photo, or one of somebody who agreed. It stays in this browser.</p>
+    <div id="face"></div>
+    <p><input type="file" accept="image/*" aria-label="Your photo" /></p>
+    <p id="news" role="status"></p>
+    <script type="module">
+      import { createAvatar, missing } from '/src/index.ts';
+      const news = document.querySelector('#news'),
+        why = await missing();
+      let avatar;
+      if (why) news.textContent = 'This browser is too old for it. The newest Chrome, Edge or Safari can.';
+      document.querySelector('input').onchange = async e => {
+        try {
+          const photo = e.target.files[0];
+          news.textContent = 'One moment…';
+          if (avatar) await avatar.change({ photo });
+          else
+            avatar = await createAvatar(document.querySelector('#face'), {
+              photo,
+              progress: (what, share) => {
+                news.textContent = share < 1 ? `Loading the ${what}, only this once… ${Math.round(share * 100)}%` : '';
+              },
+            });
+          news.textContent = '';
+          await avatar.speak('Wait. Is that me? Oh, I love this!');
+        } catch (error) {
+          news.textContent = error.message;
+        }
+      };
+    </script>
+  </body>
+</html>

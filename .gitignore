@@ -1,0 +1,25 @@
+# Dependencies & build caches
+node_modules/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Temp / logs / OS files
+*.log
+*.tmp
+*.bak
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Secrets / local env
+.env
+.env.*
+
+# Demo scratch outputs
+NatuPy/out.csv
+*.upstream/
+.git.upstream/

@@ -1,0 +1,289 @@
+{
+ "af_heart": {
+  "name": "Heart",
+  "group": "w",
+  "flag": "",
+  "line": "Hi, I'm Heart. Tell me something good.",
+  "loud": 1.7
+ },
+ "af_bella": {
+  "name": "Bella",
+  "group": "w",
+  "flag": "",
+  "line": "I'm Bella, and I already have three ideas for today.",
+  "loud": 1.66
+ },
+ "af_sky": {
+  "name": "Sky",
+  "group": "w",
+  "flag": "",
+  "line": "Hey, it's Sky. Look up, it's a beautiful day.",
+  "loud": 1.71
+ },
+ "af_nova": {
+  "name": "Nova",
+  "group": "w",
+  "flag": "",
+  "line": "Nova here. Bright, awake, and only a little bit loud.",
+  "loud": 1.82
+ },
+ "af_sarah": {
+  "name": "Sarah",
+  "group": "w",
+  "flag": "",
+  "line": "I'm Sarah. I make even the fine print sound friendly.",
+  "loud": 1.64
+ },
+ "af_nicole": {
+  "name": "Nicole",
+  "group": "w",
+  "flag": "",
+  "line": "I'm Nicole. Come closer, this one is a secret.",
+  "loud": 1.69
+ },
+ "af_jessica": {
+  "name": "Jessica",
+  "group": "w",
+  "flag": "",
+  "line": "Jessica! Yes, I'm always this cheerful.",
+  "loud": 1.7
+ },
+ "af_river": {
+  "name": "River",
+  "group": "w",
+  "flag": "",
+  "line": "I'm River. No rush, we have all the time in the world.",
+  "loud": 1.72
+ },
+ "af_alloy": {
+  "name": "Alloy",
+  "group": "w",
+  "flag": "",
+  "line": "Alloy here. Smooth on the outside, strong on the inside.",
+  "loud": 1.78
+ },
+ "af_aoede": {
+  "name": "Aoede",
+  "group": "w",
+  "flag": "",
+  "line": "I'm Aoede, named after a muse. No pressure.",
+  "loud": 1.6
+ },
+ "af_kore": {
+  "name": "Kore",
+  "group": "w",
+  "flag": "",
+  "line": "Kore speaking. Let's get straight to the point.",
+  "loud": 1.66
+ },
+ "am_michael": {
+  "name": "Michael",
+  "group": "m",
+  "flag": "",
+  "line": "I'm Michael. Coffee first, then we change the world.",
+  "loud": 1.86
+ },
+ "am_puck": {
+  "name": "Puck",
+  "group": "m",
+  "flag": "",
+  "line": "Puck's the name, and mischief is the game!",
+  "loud": 1.75
+ },
+ "am_fenrir": {
+  "name": "Fenrir",
+  "group": "m",
+  "flag": "",
+  "line": "Fenrir. Named after a giant wolf, but I'm really quite nice.",
+  "loud": 1.67
+ },
+ "am_onyx": {
+  "name": "Onyx",
+  "group": "m",
+  "flag": "",
+  "line": "I'm Onyx. This is the voice your movie trailer needs.",
+  "loud": 1.9
+ },
+ "am_echo": {
+  "name": "Echo",
+  "group": "m",
+  "flag": "",
+  "line": "I'm Echo. I'm Echo. Sorry, I had to.",
+  "loud": 1.72
+ },
+ "am_eric": {
+  "name": "Eric",
+  "group": "m",
+  "flag": "",
+  "line": "Eric here. I read the whole manual, so you don't have to.",
+  "loud": 1.78
+ },
+ "am_liam": {
+  "name": "Liam",
+  "group": "m",
+  "flag": "",
+  "line": "Hey, I'm Liam. What are we building today?",
+  "loud": 1.68
+ },
+ "am_adam": {
+  "name": "Adam",
+  "group": "m",
+  "flag": "",
+  "line": "I'm Adam. The first one, as they say.",
+  "loud": 1.64
+ },
+ "am_santa": {
+  "name": "Santa",
+  "group": "m",
+  "flag": "",
+  "line": "Ho ho ho! I know what you typed last summer.",
+  "loud": 1.72
+ },
+ "bf_emma": {
+  "name": "Emma",
+  "group": "b",
+  "flag": "",
+  "line": "I'm Emma. Shall I put the kettle on?",
+  "loud": 1.73
+ },
+ "bf_isabella": {
+  "name": "Isabella",
+  "group": "b",
+  "flag": "",
+  "line": "Isabella. Terribly pleased to meet you.",
+  "loud": 1.73
+ },
+ "bf_alice": {
+  "name": "Alice",
+  "group": "b",
+  "flag": "",
+  "line": "I'm Alice. Now, where did that rabbit go?",
+  "loud": 1.71
+ },
+ "bf_lily": {
+  "name": "Lily",
+  "group": "b",
+  "flag": "",
+  "line": "Hello, Lily here. It might rain, but never mind.",
+  "loud": 1.74
+ },
+ "bm_george": {
+  "name": "George",
+  "group": "b",
+  "flag": "",
+  "line": "George. I could read you the phone book, and you would enjoy it.",
+  "loud": 1.76
+ },
+ "bm_daniel": {
+  "name": "Daniel",
+  "group": "b",
+  "flag": "",
+  "line": "Good evening, I'm Daniel. And now, the news.",
+  "loud": 1.7
+ },
+ "bm_fable": {
+  "name": "Fable",
+  "group": "b",
+  "flag": "",
+  "line": "I'm Fable. Once upon a time, somebody tapped a button.",
+  "loud": 1.82
+ },
+ "bm_lewis": {
+  "name": "Lewis",
+  "group": "b",
+  "flag": "",
+  "line": "Lewis here. Mind the gap.",
+  "loud": 1.63
+ },
+ "ff_siwis": {
+  "name": "Siwis",
+  "group": "a",
+  "flag": "🇫🇷",
+  "line": "I am Siwis. Everything sounds better with a little Paris in it.",
+  "loud": 1.67
+ },
+ "ef_dora": {
+  "name": "Dora",
+  "group": "a",
+  "flag": "🇪🇸",
+  "line": "I'm Dora. Dinner is at ten, don't be early.",
+  "loud": 1.68
+ },
+ "em_alex": {
+  "name": "Alejandro",
+  "group": "a",
+  "flag": "🇪🇸",
+  "line": "Alejandro, at your service. Shall we dance?",
+  "loud": 1.68
+ },
+ "if_sara": {
+  "name": "Sara",
+  "group": "a",
+  "flag": "🇮🇹",
+  "line": "I'm Sara. Please, never cut the spaghetti.",
+  "loud": 1.76
+ },
+ "im_nicola": {
+  "name": "Nicola",
+  "group": "a",
+  "flag": "🇮🇹",
+  "line": "Nicola here. I talk with my hands, you just can't see it.",
+  "loud": 1.73
+ },
+ "pf_dora": {
+  "name": "Luna",
+  "group": "a",
+  "flag": "🇧🇷",
+  "line": "I'm Luna. Close your eyes, and you can hear the beach.",
+  "loud": 1.7
+ },
+ "pm_alex": {
+  "name": "Rio",
+  "group": "a",
+  "flag": "🇧🇷",
+  "line": "Hey, I'm Rio. The party starts when you get here.",
+  "loud": 1.7
+ },
+ "hf_alpha": {
+  "name": "Asha",
+  "group": "a",
+  "flag": "🇮🇳",
+  "line": "I'm Asha. Have you eaten yet?",
+  "loud": 1.63
+ },
+ "hm_omega": {
+  "name": "Arjun",
+  "group": "a",
+  "flag": "🇮🇳",
+  "line": "I am Arjun. Your question is a good one, I can feel it.",
+  "loud": 1.66
+ },
+ "jf_alpha": {
+  "name": "Yuki",
+  "group": "a",
+  "flag": "🇯🇵",
+  "line": "I'm Yuki. The cherry blossoms say hello.",
+  "loud": 1.6
+ },
+ "jm_kumo": {
+  "name": "Kumo",
+  "group": "a",
+  "flag": "🇯🇵",
+  "line": "Kumo. It means cloud, so I take it easy.",
+  "loud": 1.63
+ },
+ "zf_xiaoxiao": {
+  "name": "Xiaoxiao",
+  "group": "a",
+  "flag": "🇨🇳",
+  "line": "I'm Xiaoxiao. Let's make today a lucky one.",
+  "loud": 1.63
+ },
+ "zm_yunxi": {
+  "name": "Yunxi",
+  "group": "a",
+  "flag": "🇨🇳",
+  "line": "Yunxi here. Tea, and then big plans.",
+  "loud": 1.72
+ }
+}

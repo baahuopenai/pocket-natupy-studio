@@ -1,0 +1,19 @@
+name = "pocket-avatar-brain"
+main = "worker.mjs"
+compatibility_date = "2026-12-01"
+
+[ai]
+binding = "AI"
+
+[vars]
+# The websites that may ask, separated by commas.
+ALLOW = "http://localhost:5173, https://your-website.example"
+# Leave these out to use Gemma 4 on Workers AI.
+# BRAIN_URL = "https://openrouter.ai/api/v1"
+# BRAIN_MODEL = "google/gemma-4-26b-it"   # several, separated by commas: the next one answers when one cannot
+
+# At most 20 answers a minute for each visitor.
+[[ratelimits]]
+name = "MINUTE"
+namespace_id = "1001"
+simple = { limit = 20, period = 60 }

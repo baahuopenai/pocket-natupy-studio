@@ -1,0 +1,9 @@
+dist
+app-dist
+src/vendor
+src/photo/own.ts
+src/speech/tiny
+src/speech/nano
+src/ort
+*.json
+*.md

@@ -1,0 +1,21 @@
+# Draws the star chart of the README when somebody gives a star, and once a day. It lives on a branch of its own, "stars".
+name: Star chart
+on:
+  watch: { types: [started] }
+  schedule: [{ cron: '17 5 * * *' }]
+  workflow_dispatch:
+permissions: { contents: write }
+concurrency: { group: stars, cancel-in-progress: true }
+jobs:
+  draw:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: node scripts/stars.mjs drawn
+        env: { GITHUB_TOKEN: '${{ github.token }}' }
+      - name: Put it on the branch, as its only commit
+        run: |
+          cd drawn && git init -q -b stars && git add stars.svg stars-dark.svg
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -q -m 'Star chart'
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" stars

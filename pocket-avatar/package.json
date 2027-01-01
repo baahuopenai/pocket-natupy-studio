@@ -1,0 +1,34 @@
+{
+  "name": "pocket-avatar",
+  "version": "1.7.1",
+  "description": "Bring any face to life in the browser: a talking, listening avatar from one photo. No server, no upload.",
+  "license": "Apache-2.0",
+  "author": "Steve Darlow (https://darlow.me)",
+  "homepage": "https://darlow.me/avatar",
+  "repository": { "type": "git", "url": "git+https://github.com/kerpopule/pocket-avatar.git" },
+  "keywords": ["multilingual", "avatar", "talking-head", "lip-sync", "webgpu", "text-to-speech", "voice", "browser", "on-device"],
+  "type": "module",
+  "files": ["dist", "src", "LICENSE", "NOTICE", "MODEL-LICENSE.md", "CREDIT.md", "THIRD_PARTY.md"],
+  "exports": { ".": "./dist/pocket-avatar.js", "./*": "./*" },
+  "scripts": {
+    "dev": "vite --open /examples/",
+    "app": "vite --open --config vite.app.config.ts",
+    "build": "vite build",
+    "build:app": "vite build --config vite.app.config.ts",
+    "assets": "node scripts/assets.mjs",
+    "check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@huggingface/transformers": "4.4.0",
+    "@mediapipe/tasks-vision": "1.2.3",
+    "@met4citizen/headaudio": "^1.1.0",
+    "callable-lipsync": "0.9.0",
+    "mp4-muxer": "5.2.2",
+    "onnxruntime-web": "1.31.1"
+  },
+  "overrides": {"onnxruntime-node": "npm:empty-npm-package@1.0.0", "sharp": "npm:empty-npm-package@1.0.0"},
+  "devDependencies": {
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5"
+  }
+}
